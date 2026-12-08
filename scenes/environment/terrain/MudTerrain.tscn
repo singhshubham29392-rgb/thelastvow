@@ -1,0 +1,13 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/mud_material.glb" id="1_source"]
+[ext_resource type="Script" path="res://scripts/environment/normalized_imported_asset.gd" id="2_normalize"]
+[ext_resource type="Material" path="res://materials/terrain_mud.tres" id="3_material"]
+
+[node name="MudTerrainTile" type="Node3D"]
+script = ExtResource("2_normalize")
+model_scale = 0.01
+material_override = ExtResource("3_material")
+create_floor_collision = true
+
+[node name="Source" parent="." instance=ExtResource("1_source")]

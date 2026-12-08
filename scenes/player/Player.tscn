@@ -1,0 +1,220 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="1_controller"]
+[ext_resource type="Texture2D" path="res://ui/art/the_last_vow_logo.png" id="2_logo"]
+[ext_resource type="Shader" path="res://shaders/ui_logo_transparency.gdshader" id="3_logo_shader"]
+[ext_resource type="Script" path="res://scripts/ui/pause_menu.gd" id="4_pause"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.34
+height = 1.8
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_logo"]
+shader = ExtResource("3_logo_shader")
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_meter_background"]
+bg_color = Color(0.035, 0.045, 0.055, 0.84)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_health_fill"]
+bg_color = Color(0.55, 0.2, 0.22, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_stamina_fill"]
+bg_color = Color(0.63, 0.7, 0.69, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="Player" type="CharacterBody3D"]
+floor_snap_length = 0.25
+script = ExtResource("1_controller")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.9, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="Head" type="Node3D" parent="."]
+position = Vector3(0, 1.58, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head"]
+current = true
+fov = 78.0
+
+[node name="InteractionRay" type="RayCast3D" parent="Head/Camera3D"]
+target_position = Vector3(0, 0, -3.0)
+collision_mask = 2
+collide_with_areas = true
+
+[node name="Flashlight" type="SpotLight3D" parent="Head/Camera3D"]
+position = Vector3(0, -0.08, -0.16)
+light_color = Color(0.88, 0.93, 1, 1)
+light_energy = 3.2
+light_size = 0.04
+shadow_enabled = true
+spot_range = 24.0
+spot_angle = 34.0
+visible = false
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Logo" type="TextureRect" parent="HUD"]
+offset_left = 18.0
+offset_top = 16.0
+offset_right = 80.0
+offset_bottom = 78.0
+texture = ExtResource("2_logo")
+expand_mode = 1
+stretch_mode = 5
+material = SubResource("ShaderMaterial_logo")
+
+[node name="InventoryStatus" type="Label" parent="HUD"]
+offset_left = 90.0
+offset_top = 25.0
+offset_right = 510.0
+offset_bottom = 50.0
+theme_override_colors/font_color = Color(0.88, 0.9, 0.91, 1)
+theme_override_font_sizes/font_size = 12
+text = "CASTLE KEY  [MISSING]  |  FLASHLIGHT  [NOT FOUND]"
+
+[node name="ObjectiveLabel" type="Label" parent="HUD"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 300.0
+offset_top = 31.0
+offset_right = -300.0
+offset_bottom = 61.0
+theme_override_colors/font_color = Color(0.84, 0.85, 0.87, 0.91)
+theme_override_font_sizes/font_size = 15
+text = "Search the wreck for a flashlight."
+horizontal_alignment = 1
+
+[node name="InteractionPrompt" type="Label" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.75
+anchor_right = 0.5
+anchor_bottom = 0.75
+offset_left = -240.0
+offset_top = -12.0
+offset_right = 240.0
+offset_bottom = 28.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.94, 0.9, 0.82, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Crosshair" type="Label" parent="HUD"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -5.0
+offset_top = -14.0
+offset_right = 5.0
+offset_bottom = 14.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(0.9, 0.91, 0.87, 0.8)
+theme_override_font_sizes/font_size = 14
+text = "·"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HealthLabel" type="Label" parent="HUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_top = -90.0
+offset_right = 82.0
+offset_bottom = -72.0
+theme_override_colors/font_color = Color(0.76, 0.68, 0.68, 1)
+theme_override_font_sizes/font_size = 11
+text = "HEALTH"
+
+[node name="HealthBar" type="ProgressBar" parent="HUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_top = -69.0
+offset_right = 208.0
+offset_bottom = -58.0
+value = 100.0
+show_percentage = false
+theme_override_styles/background = SubResource("StyleBoxFlat_meter_background")
+theme_override_styles/fill = SubResource("StyleBoxFlat_health_fill")
+
+[node name="StaminaLabel" type="Label" parent="HUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_top = -49.0
+offset_right = 82.0
+offset_bottom = -31.0
+theme_override_colors/font_color = Color(0.72, 0.78, 0.8, 1)
+theme_override_font_sizes/font_size = 11
+text = "STAMINA"
+
+[node name="StaminaBar" type="ProgressBar" parent="HUD"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_top = -28.0
+offset_right = 208.0
+offset_bottom = -17.0
+value = 100.0
+show_percentage = false
+theme_override_styles/background = SubResource("StyleBoxFlat_meter_background")
+theme_override_styles/fill = SubResource("StyleBoxFlat_stamina_fill")
+
+[node name="Help" type="Label" parent="HUD"]
+visible = false
+offset_left = 18.0
+offset_top = 100.0
+offset_right = 560.0
+offset_bottom = 144.0
+theme_override_colors/font_color = Color(0.78, 0.82, 0.83, 1)
+theme_override_font_sizes/font_size = 14
+text = "WASD move  |  Shift sprint  |  Ctrl crouch  |  Space jump  |  E interact  |  F flashlight  |  Esc pause"
+
+[node name="InventoryPanel" type="PanelContainer" parent="HUD"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -150.0
+offset_top = -60.0
+offset_right = 150.0
+offset_bottom = 60.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="InventoryDetail" type="Label" parent="HUD/InventoryPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "FLASHLIGHT     NOT FOUND\nCASTLE KEY     NOT FOUND"
+
+[node name="PauseMenu" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_pause")

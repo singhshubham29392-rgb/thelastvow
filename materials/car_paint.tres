@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/Car_Free_01/Car_Free_01/Car_Free_01_Texture.png" id="1_car_albedo"]
+
+[resource]
+resource_name = "Car Free 01 - Painted Body"
+albedo_texture = ExtResource("1_car_albedo")
+roughness = 0.68
+metallic = 0.04

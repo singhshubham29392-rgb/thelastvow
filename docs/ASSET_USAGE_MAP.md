@@ -1,0 +1,26 @@
+# Asset usage map
+
+Original source paths remain under `res://assets/`; no asset was copied or renamed.
+
+| Use | Resource paths | Notes |
+|---|---|---|
+| Visual showcase | `res://scenes/environment/AssetShowcase.tscn`; main test entry `res://scenes/foundation_test.tscn` | `scripts/foundation_test.gd` creates a textured ground, neutral lighting, 1.8 m scale reference, and organized sample layout. |
+| Chapter 1 — The Forgotten Road | `res://scenes/chapters/chapter_01/chapter_01.tscn`; `res://scripts/chapters/chapter_01/chapter_01_level.gd` | F5 launch scene with generated terrain, continuous road, instanced forest, repaired crash car, ordered pickups, castle entrance, and collision barricades. `PlayerTest.tscn` remains available. |
+| Vehicle | `res://assets/Car_Free_01/Car_Free_01/Car_Free_01.fbx`; `res://materials/car_paint.tres`; `res://scenes/environment/vehicles/Car_Free_01.tscn` | Wrapper extracts the first car mesh only from a two-car FBX, assigns its actual texture, normalizes it to about 4.8 m long, and adds a simple box collider. |
+| Individual rocks | `res://assets/70_stylized_rocks.glb`; `res://scenes/environment/rocks/rock_01.tscn`…`rock_70.tscn` | One-time extractor created 70 single-mesh scenes with convex collision. Original GLB remains unchanged; do not instance its collection root for a single rock. |
+| Normalized tree | `res://assets/trees.glb`; `res://scenes/environment/trees/StylizedTree.tscn` | Wrapper selects `tree1`, normalizes millimeter-scale import to ~2.7 m, preserves copied materials and adds trunk collision. |
+| Ground and terrain | `res://assets/barren_soil.glb`; `res://materials/terrain_barren_soil.tres`; `res://assets/mud_material.glb`; `res://materials/terrain_mud.tres`; `res://assets/gravel_road.glb`; `res://scenes/environment/terrain/` | BarrenSoilTile and MudTerrainTile have simple floor colliders and PBR maps. GravelRoadSegment is a thin visual strip and relies on terrain collision underneath. |
+| Foliage | `res://assets/grass.glb`; `res://assets/grass_patches.glb`; `res://assets/real_bush/scene.gltf`; `res://scenes/environment/foliage/` | Wrapper scenes normalize model scale and duplicate/repair materials for cutout transparency, roughness and nonmetallic vegetation. |
+| Other tree candidates | `res://assets/low_poly_tree_scene_free.glb`; `res://assets/tree_with_ferns_and_moss.glb`; `res://assets/big-banyan-tree-3d-model-free/source/azx2.glb` | Inspected as sources, not yet included in the showcase; import scale/material variation needs individual review before use. |
+| House gate | `res://assets/bab.fbx`; scene `res://scenes/interactables/HouseGate.tscn` | This is the house entrance gate only. It retains the 15-mesh model, scene-local materials, fitted frame/leaf collision and two pivot-driven leaves. Lock/key behavior is configurable; it has no chapter exit trigger or castle SFX. |
+| Legacy gate path | `res://scenes/interactables/CastleGate.tscn` | Deprecated compatibility alias that loads `HouseGate.tscn`; never use it at Blackwood Castle. |
+| Blackwood castle entrance | `res://assets/gate_fbx/gate_fbx.fbx`; scene `res://scenes/interactables/CastleEntranceGate.tscn` | Uses the extracted Driveway Gate Old FBX and eight maps under `res://assets/gate_textures/textures/`; house `bab.fbx` is not substituted. Gate integration test passes. Creator/source attribution is still missing. |
+| Castle key prop | `res://assets/Key.fbx`; `res://scenes/interactables/CastleKeyPickup.tscn` | Reused FBX visual in the PlayerTest pickup. Interaction adds `castle_key` to GameManager inventory. |
+| Flashlight pickup | `res://scenes/interactables/FlashlightPickup.tscn`; player light in `res://scenes/player/Player.tscn` | Collectible is placed on the crash car roof, grants the inventory item, and enables the camera-mounted spotlight; F toggles it. There is no separate flashlight prop model. |
+| Medical kit pickup | `res://scenes/interactables/MedicalKitPickup.tscn` | Godot-native compact pickup visual because no medical kit source model was found; collected through the shared ray interaction. |
+| Interior/architecture | `res://assets/Horror+corridor/Horror corridor/Model.fbx`; `res://assets/Horror.obj`; `res://assets/Hohenzollern_Castle_(blend)/Hohenzollern_Castle.blend`; `res://assets/bed.blend`; `res://assets/MonkeyTeeth.blend`; `res://assets/Round_table_and_chair/` | Convert/import and inspect material dependencies before production use. |
+| Characters and creatures | `res://assets/monster+insects.fbx`; `res://assets/FleshMutantMonster/`; `res://assets/Necromanser+unity/` | FBX may import; Unreal packages are incompatible as-is; Unity project must be recreated/exported. |
+| Texture sources | `res://assets/DVK_Textures/`; `res://assets/Textures/`; `res://assets/TEXTURES_UnityHDRP/` | Source maps only; construct Godot materials. |
+| Audio keys | `AudioManager.AUDIO_REGISTRY` in `res://scripts/autoload/audio_manager.gd` | All 13 MP3 paths are registered by stable key; `castle_gate_open` points to `res://audio/soundreality-large-metal-gate-door-knocking-544742.mp3` and plays from the castle entrance on SFX. |
+
+Unity `Library/` cache contents are excluded from export using project export filter `*Library/*`; original files remain untouched.

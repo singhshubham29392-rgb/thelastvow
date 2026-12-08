@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/grass_patches.glb" id="1_source"]
+[ext_resource type="Script" path="res://scripts/environment/normalized_imported_asset.gd" id="2_normalize"]
+
+[node name="GrassPatches" type="Node3D"]
+script = ExtResource("2_normalize")
+model_scale = 0.01
+repair_foliage_materials = true
+
+[node name="Source" parent="." instance=ExtResource("1_source")]

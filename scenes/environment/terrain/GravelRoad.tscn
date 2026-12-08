@@ -1,0 +1,10 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/gravel_road.glb" id="1_source"]
+[ext_resource type="Script" path="res://scripts/environment/normalized_imported_asset.gd" id="2_normalize"]
+
+[node name="GravelRoadSegment" type="Node3D"]
+script = ExtResource("2_normalize")
+recenter_on_xz = false
+
+[node name="Source" parent="." instance=ExtResource("1_source")]

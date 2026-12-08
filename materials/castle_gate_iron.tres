@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "Castle Gate - Dark Iron"
+albedo_color = Color(0.11, 0.12, 0.12, 1)
+metallic = 0.48
+roughness = 0.72
