@@ -31,7 +31,7 @@ Updated 2026-12-09. This file is the handoff checklist for Extreme Horror gamepl
 - [x] Complete normal, wrong-turn and survival end-to-end automated simulations. All three reached the castle transition; they are accelerated scripted controller routes and do not establish human fear ratings or actual first-time human duration.
 - [x] Export Windows and Android Module01_HorrorFinal builds; verify Windows headless startup and Android v2/v3 signatures/manifest. Paths and hashes are recorded below.
 - [x] Update Phase 07.4 checklist and development/report/event-map docs; remaining limitations recorded below.
-- [ ] Create focused commit and push only the scoped implementation files; preserve unrelated untracked assets/logs.
+- [x] Commit `5532e03` and push `main` to `origin`; unrelated untracked assets/logs were preserved.
 
 ## Constraints
 
