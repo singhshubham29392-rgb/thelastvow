@@ -40,6 +40,13 @@ var _settings := {
 }
 
 func _ready() -> void:
+	# First launch on a phone favors consistent frame pacing. Saved settings load
+	# afterward, so later user choices are preserved.
+	if OS.has_feature("mobile"):
+		_settings["graphics_quality"] = "low"
+		_settings["low_quality"] = true
+		_settings["fps_limit"] = 30
+		_settings["render_scale"] = 0.72
 	load_settings()
 
 func set_bus_volume(bus_name: String, linear_value: float) -> void:
@@ -93,6 +100,9 @@ func set_graphics_preset(preset: StringName) -> void:
 	var previous := get_graphics_preset()
 	_settings["graphics_quality"] = str(normalized)
 	_settings["low_quality"] = normalized == &"low"
+	if OS.has_feature("mobile") and normalized == &"low":
+		_settings["fps_limit"] = mini(int(_settings.get("fps_limit", 30)), 30)
+		Engine.max_fps = int(_settings["fps_limit"])
 	if previous == normalized:
 		return
 	graphics_quality_changed.emit(normalized == &"low")
@@ -125,6 +135,9 @@ func apply_settings(values: Dictionary) -> void:
 		set_bus_volume(bus_name, float(values.get(bus_name.to_lower(), _settings[bus_name.to_lower()])))
 	set_fullscreen(bool(values.get("fullscreen", _settings["fullscreen"])))
 	var preset := get_graphics_preset()
+	if OS.has_feature("mobile") and preset == &"low":
+		_settings["fps_limit"] = mini(int(_settings.get("fps_limit", 30)), 30)
+		Engine.max_fps = int(_settings["fps_limit"])
 	graphics_quality_changed.emit(preset == &"low")
 	graphics_preset_changed.emit(preset)
 	for key in values:

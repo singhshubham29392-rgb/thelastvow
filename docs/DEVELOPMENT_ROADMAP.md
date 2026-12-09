@@ -63,3 +63,10 @@ APK: `builds/android/TheLastVow_MobileTest.apk` (debug-signed sideload build, ap
 - [ ] Install on a physical Android phone, exercise mobile horror events in both landscape rotations, and profile frame pacing before setting Android quality defaults.
 
 Desktop sample results and their limits are recorded in `FOREST_HORROR_EVENT_MAP.md`. Windows FPS samples do not verify the Android 30 FPS target.
+
+## Android usability follow-up (2026-12-09)
+
+- [x] Default a fresh Android install to Low graphics, 30 FPS and 0.72 render scale; reduce distant detail, rain and mobile shadow work in Low mode.
+- [x] Make the in-game touch layout editor visible and reachable on landscape screens; its action resumes directly into drag mode and saves each layout position on Done.
+- [x] Use a dark project clear color to prevent white fallback frames during scene/render startup.
+- [ ] Install the updated APK on the reported phone; verify that the white display event is gone, drag controls, and measure frame pacing. The host cannot reproduce the phone issue.

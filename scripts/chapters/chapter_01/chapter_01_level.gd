@@ -100,6 +100,8 @@ func _ready() -> void:
 	_update_story_objective()
 	if not SettingsManager.graphics_preset_changed.is_connected(_apply_graphics_preset):
 		SettingsManager.graphics_preset_changed.connect(_apply_graphics_preset)
+	if not SettingsManager.preference_changed.is_connected(_on_graphics_preference_changed):
+		SettingsManager.preference_changed.connect(_on_graphics_preference_changed)
 	_apply_graphics_preset(SettingsManager.get_graphics_preset())
 	AudioManager.play_ambience("night_ambience", 1.7)
 	AudioManager.play_ambience_layer("wind", "Ambience", -18.0, 2.2)
@@ -1383,11 +1385,13 @@ func _build_rain() -> void:
 	_rain = rain
 
 func _apply_graphics_preset(preset: StringName) -> void:
-	var tree_distance := 125.0 if preset == &"low" else (175.0 if preset == &"medium" else 210.0)
-	var detail_distance := 22.0 if preset == &"low" else (32.0 if preset == &"medium" else 42.0)
-	var grass_distance := 30.0 if preset == &"low" else (42.0 if preset == &"medium" else 54.0)
-	var render_scale := 0.78 if preset == &"low" else (0.9 if preset == &"medium" else 1.0)
-	var rain_count := 70 if preset == &"low" else (145 if preset == &"medium" else 220)
+	var mobile := OS.has_feature("mobile")
+	var tree_distance := (102.0 if mobile else 125.0) if preset == &"low" else ((145.0 if mobile else 175.0) if preset == &"medium" else (185.0 if mobile else 210.0))
+	var detail_distance := (16.0 if mobile else 22.0) if preset == &"low" else ((25.0 if mobile else 32.0) if preset == &"medium" else (36.0 if mobile else 42.0))
+	var grass_distance := 30.0 if preset == &"low" else ((36.0 if mobile else 42.0) if preset == &"medium" else (48.0 if mobile else 54.0))
+	var preset_render_scale := (0.72 if mobile else 0.78) if preset == &"low" else ((0.86 if mobile else 0.9) if preset == &"medium" else 1.0)
+	var render_scale := minf(preset_render_scale, float(SettingsManager.get_all_settings().get("render_scale", 1.0)))
+	var rain_count := (40 if mobile else 70) if preset == &"low" else ((95 if mobile else 145) if preset == &"medium" else (160 if mobile else 220))
 	for geometry in _tree_geometry:
 		if not is_instance_valid(geometry):
 			continue
@@ -1404,13 +1408,22 @@ func _apply_graphics_preset(preset: StringName) -> void:
 	if _rain != null:
 		_rain.amount = rain_count
 	if _moonlight != null:
-		_moonlight.directional_shadow_max_distance = 36.0 if preset == &"low" else (54.0 if preset == &"medium" else 72.0)
-		_moonlight.shadow_enabled = true
+		_moonlight.directional_shadow_max_distance = (0.0 if mobile else 36.0) if preset == &"low" else ((40.0 if mobile else 54.0) if preset == &"medium" else (58.0 if mobile else 72.0))
+		_moonlight.shadow_enabled = not (mobile and preset == &"low")
 	var environment := world_environment.environment
 	if environment != null:
 		environment.fog_density = 0.022 if preset == &"low" else (0.02 if preset == &"medium" else 0.019)
 	get_viewport().scaling_3d_scale = render_scale
 	AudioManager.set_ambience_layer_volume("heavy_rain", -24.0 if preset == &"low" else (-20.0 if preset == &"medium" else -16.0))
+
+func _on_graphics_preference_changed(key: String, value: Variant) -> void:
+	if key != "render_scale":
+		return
+	var preset_scale := 0.72 if OS.has_feature("mobile") else 0.78
+	var preset := SettingsManager.get_graphics_preset()
+	if preset == &"medium": preset_scale = 0.86 if OS.has_feature("mobile") else 0.9
+	elif preset == &"high": preset_scale = 1.0
+	get_viewport().scaling_3d_scale = minf(preset_scale, clampf(float(value), 0.5, 1.0))
 
 func _make_scatter_transforms(count: int, path_margin: float, min_scale: float, max_scale: float, forest_only: bool) -> Array[Transform3D]:
 	var result: Array[Transform3D] = []
@@ -1932,6 +1945,10 @@ func _add_horror_anchor(coverage: Array[Dictionary], event_id: String, category:
 	})
 
 func _exit_tree() -> void:
+	if SettingsManager.graphics_preset_changed.is_connected(_apply_graphics_preset):
+		SettingsManager.graphics_preset_changed.disconnect(_apply_graphics_preset)
+	if SettingsManager.preference_changed.is_connected(_on_graphics_preference_changed):
+		SettingsManager.preference_changed.disconnect(_on_graphics_preference_changed)
 	if is_instance_valid(HorrorDirector):
 		HorrorDirector.clear_chapter()
 

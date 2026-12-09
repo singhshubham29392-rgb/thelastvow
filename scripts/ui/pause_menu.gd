@@ -7,7 +7,10 @@ var _is_paused := false
 var _player: FirstPersonPlayer
 var _stack: VBoxContainer
 var _center_container: CenterContainer
+var _settings_panel: PanelContainer
+var _settings_scroll: ScrollContainer
 var _settings_open := false
+var _layout_edit_started := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -34,6 +37,10 @@ func _build_menu() -> void:
 	_settings_open = false
 	if _stack != null and bool(SettingsManager.get_all_settings().get("touch_layout_edit_mode", false)):
 		SettingsManager.set_preference("touch_layout_edit_mode", false)
+	if _settings_panel != null:
+		_settings_panel.custom_minimum_size = Vector2(360, 340)
+		_settings_scroll.custom_minimum_size = Vector2.ZERO
+		_stack.custom_minimum_size.x = 0.0
 	if _stack == null:
 		var veil := ColorRect.new()
 		veil.color = Color(0.008, 0.012, 0.02, 0.84)
@@ -42,13 +49,17 @@ func _build_menu() -> void:
 		_center_container = CenterContainer.new()
 		_center_container.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(_center_container)
-		var panel := PanelContainer.new()
-		panel.custom_minimum_size = Vector2(360, 340)
-		_center_container.add_child(panel)
+		_settings_panel = PanelContainer.new()
+		_settings_panel.custom_minimum_size = Vector2(360, 340)
+		_center_container.add_child(_settings_panel)
+		_settings_scroll = ScrollContainer.new()
+		_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		_settings_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		_settings_panel.add_child(_settings_scroll)
 		_stack = VBoxContainer.new()
 		_stack.alignment = BoxContainer.ALIGNMENT_CENTER
 		_stack.add_theme_constant_override("separation", 14)
-		panel.add_child(_stack)
+		_settings_scroll.add_child(_stack)
 	if _center_container:
 		_center_container.offset_top = 0.0
 		_center_container.offset_bottom = 0.0
@@ -82,6 +93,15 @@ func _build_menu() -> void:
 		quality.text = "QUALITY: %s" % str(SettingsManager.cycle_graphics_preset()).to_upper()
 	)
 	stack.add_child(quality)
+	var phone_mode := Button.new()
+	phone_mode.text = "PHONE PERFORMANCE MODE"
+	phone_mode.tooltip_text = "Lower render scale, vegetation distance, shadows and rain; target 30 FPS."
+	phone_mode.pressed.connect(func() -> void:
+		SettingsManager.set_graphics_preset(&"low")
+		SettingsManager.set_preference("render_scale", 0.72)
+		SettingsManager.set_preference("fps_limit", 30)
+	)
+	stack.add_child(phone_mode)
 	var quit := Button.new()
 	quit.text = "QUIT TO DESKTOP"
 	quit.pressed.connect(func() -> void: get_tree().quit())
@@ -90,26 +110,36 @@ func _build_menu() -> void:
 func _show_touch_settings() -> void:
 	_settings_open = true
 	_clear_stack()
+	var viewport_size := get_viewport_rect().size
+	var panel_size := Vector2(minf(maxf(viewport_size.x * 0.88, 320.0), 680.0), minf(maxf(viewport_size.y * 0.82, 300.0), 660.0))
+	_settings_panel.custom_minimum_size = panel_size
+	_settings_scroll.custom_minimum_size = panel_size
+	_stack.custom_minimum_size.x = panel_size.x - 36.0
 	var heading := Label.new()
 	heading.text = "TOUCH CONTROLS"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 21)
 	_stack.add_child(heading)
 	var help := Label.new()
-	help.text = "Changes save automatically. Enable Edit Layout, drag each icon, then tap DONE at the top."
+	help.text = "Changes save automatically. You can arrange controls during gameplay."
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_stack.add_child(help)
+	var edit_layout := Button.new()
+	edit_layout.text = "MOVE BUTTONS ON SCREEN"
+	edit_layout.custom_minimum_size.y = 48.0
+	edit_layout.pressed.connect(_start_touch_layout_edit)
+	_stack.add_child(edit_layout)
+	var edit_help := Label.new()
+	edit_help.text = "Tap to resume in layout mode. Drag the joystick and icons, then tap DONE at the top."
+	edit_help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	edit_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stack.add_child(edit_help)
 	_add_touch_slider("Look sensitivity", "touch_sensitivity", 0.5, 2.0, 0.05)
 	_add_touch_slider("Joystick size", "touch_joystick_size", 0.8, 1.35, 0.05)
 	_add_touch_slider("All action button sizes", "touch_button_size", 0.8, 1.35, 0.05)
 	_add_touch_slider("Button opacity", "touch_control_opacity", 0.3, 0.9, 0.05)
 	_add_touch_slider("Joystick dead zone", "touch_deadzone", 0.05, 0.3, 0.01)
-	var edit_layout := CheckButton.new()
-	edit_layout.text = "Edit layout (drag joystick/buttons)"
-	edit_layout.button_pressed = bool(SettingsManager.get_all_settings().get("touch_layout_edit_mode", false))
-	edit_layout.toggled.connect(func(value: bool) -> void: SettingsManager.set_preference("touch_layout_edit_mode", value))
-	_stack.add_child(edit_layout)
 	var invert := CheckButton.new()
 	invert.text = "Invert vertical look"
 	invert.button_pressed = bool(SettingsManager.get_all_settings().get("invert_camera", false))
@@ -134,10 +164,22 @@ func _show_touch_settings() -> void:
 	back.text = "BACK TO PAUSE MENU"
 	back.pressed.connect(_build_menu)
 	_stack.add_child(back)
+	_settings_scroll.scroll_vertical = 0
+
+func _start_touch_layout_edit() -> void:
+	_layout_edit_started = true
+	SettingsManager.set_preference("touch_layout_edit_mode", true)
+	# Resume gameplay so every control can be dragged without the pause panel over it.
+	toggle_pause()
 
 func _show_horror_settings() -> void:
 	_settings_open = true
 	_clear_stack()
+	var viewport_size := get_viewport_rect().size
+	var panel_size := Vector2(minf(maxf(viewport_size.x * 0.82, 320.0), 620.0), minf(maxf(viewport_size.y * 0.72, 300.0), 580.0))
+	_settings_panel.custom_minimum_size = panel_size
+	_settings_scroll.custom_minimum_size = panel_size
+	_stack.custom_minimum_size.x = panel_size.x - 36.0
 	var heading := Label.new()
 	heading.text = "HORROR ACCESSIBILITY"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -169,6 +211,7 @@ func _show_horror_settings() -> void:
 	back.text = "BACK TO PAUSE MENU"
 	back.pressed.connect(_build_menu)
 	_stack.add_child(back)
+	_settings_scroll.scroll_vertical = 0
 
 func _add_touch_slider(label_text: String, key: String, minimum: float, maximum: float, step: float) -> void:
 	var row := HBoxContainer.new()
@@ -199,4 +242,7 @@ func _clear_stack() -> void:
 func _on_preference_changed(key: String, value: Variant) -> void:
 	if key == "touch_layout_edit_mode" and _center_container:
 		_center_container.offset_top = 82.0 if bool(value) else 0.0
+		if not bool(value) and _layout_edit_started:
+			_layout_edit_started = false
+			_build_menu()
 		_center_container.offset_bottom = 0.0

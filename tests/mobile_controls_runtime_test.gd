@@ -109,7 +109,14 @@ func _ready() -> void:
 	assert(touch_settings_button != null, "Pause menu should expose in-game touch settings")
 	touch_settings_button.pressed.emit()
 	assert((pause_stack.get_child(0) as Label).text == "TOUCH CONTROLS", "Pause menu should open live touch customization")
-	var size_row := pause_stack.get_child(3) as HBoxContainer
+	var layout_button_found := false
+	var size_row: HBoxContainer
+	for child in pause_stack.get_children():
+		if child is Button and (child as Button).text == "MOVE BUTTONS ON SCREEN":
+			layout_button_found = true
+		if child is HBoxContainer and child.get_child_count() > 1 and child.get_child(0) is Label and (child.get_child(0) as Label).text == "Joystick size":
+			size_row = child as HBoxContainer
+	assert(layout_button_found, "Touch settings should expose the on-screen drag layout editor")
 	var size_slider := size_row.get_child(1) as HSlider
 	size_slider.value = 1.2
 	assert(is_equal_approx(float(SettingsManager.get_all_settings().get("touch_joystick_size")), 1.2), "Paused touch settings should update joystick size immediately")
