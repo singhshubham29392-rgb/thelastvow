@@ -13,6 +13,8 @@ const APPARITION_RIG: PackedScene = preload("res://assets/animations/Zombie Idle
 const APPARITION_ANIMATIONS: AnimationLibrary = preload("res://resources/enemies/zombie_animation_library.tres")
 
 signal event_started(event_id: String, category: String, kind: String)
+signal event_experienced(event_id: String, category: String, kind: String, presentation: String)
+signal event_diagnostic(reason: String, event_id: String)
 signal apparition_visible(style: String)
 
 var _world: Node3D
@@ -61,6 +63,8 @@ var _key_reveal_timer: Timer
 var _forced_cue_id := ""
 var _active_stalker: Node3D
 var _pending_route_encounters: Array[Dictionary] = []
+var _event_stats: Dictionary = {"roaming_attempts": 0, "no_anchor": 0, "cooldown_blocked": 0, "no_eligible_cue": 0, "probability_rejected": 0, "presentation_failed": 0, "scheduled": 0, "budget_rejected": 0, "experienced": 0}
+var _last_diagnostic_emit := 0.0
 
 const CUE_POOLS := {
 	"accident": [
@@ -147,7 +151,7 @@ func configure_chapter(world: Node3D, player: Node3D, anchors: Array[Dictionary]
 	_objective_position = objective_position
 	_anchors = anchors.duplicate(true)
 	_route = RouteMonitorScript.new()
-	_event_timer = _rng.randf_range(12.0, 19.0)
+	_event_timer = _rng.randf_range(7.0, 11.0)
 	_global_event_ready_at = Time.get_ticks_msec() / 1000.0 + _rng.randf_range(7.0, 12.0)
 	_player_ready_at = Time.get_ticks_msec() / 1000.0 + 8.0
 	_monster_scene = ResourceLoader.load("res://assets/monster+insects.fbx") as PackedScene
@@ -200,6 +204,7 @@ func clear_chapter() -> void:
 	_previous_region = ""
 	_pending_look.clear()
 	_pending_route_encounters.clear()
+	_event_stats = {"roaming_attempts": 0, "no_anchor": 0, "cooldown_blocked": 0, "no_eligible_cue": 0, "probability_rejected": 0, "presentation_failed": 0, "scheduled": 0, "budget_rejected": 0, "experienced": 0}
 	if is_instance_valid(_key_reveal_timer):
 		_key_reveal_timer.stop()
 		_key_reveal_timer.queue_free()
@@ -309,13 +314,16 @@ func _process_pending_route_encounters() -> void:
 			_play_scripted_route_encounter(str(encounter.id), encounter.position)
 
 func _play_scripted_route_encounter(event_id: String, encounter_position: Vector3) -> void:
-	if not is_instance_valid(_active_stalker) or not GameManager.has_item("flashlight"):
+	if not GameManager.has_item("flashlight"):
 		return
 	var flag := "chapter_01_scripted_%s" % event_id
 	if GameManager.horror_flags.has(flag):
 		return
+	var stalker := _nearest_usable_stalker(68.0)
+	if stalker == null:
+		return
 	var action := "ambush" if event_id == "road_02" else ("crossing" if event_id in ["road_04", "road_10"] else "chase")
-	if not bool(_active_stalker.call("trigger_horror_encounter", action, encounter_position)):
+	if not bool(stalker.call("trigger_horror_encounter", action, encounter_position)):
 		return
 	GameManager.horror_flags[flag] = true
 	SaveManager.save_game()
@@ -348,16 +356,24 @@ func _tick(delta: float) -> void:
 	_process_pending_look()
 	_event_timer -= delta
 	if _event_timer <= 0.0:
-		_try_roaming_event()
-		_event_timer = _rng.randf_range(12.0, 22.0) + (8.0 if _rng.randf() < 0.2 else 0.0)
-		_global_event_ready_at = Time.get_ticks_msec() / 1000.0 + _rng.randf_range(10.0, 19.0)
+		if _try_roaming_event():
+			var high_intensity := str(SettingsManager.get_all_settings().get("horror_intensity", "standard")) == "high"
+			_event_timer = _rng.randf_range(8.0, 14.0) if high_intensity else _rng.randf_range(12.0, 22.0)
+		else:
+			# A failed search is not an encounter and must not impose another full
+			# pacing interval. Retry soon while the player remains in active space.
+			_event_timer = _rng.randf_range(2.5, 4.5)
+	_emit_diagnostic_summary()
 	if _restore_audio_at > 0.0 and Time.get_ticks_msec() / 1000.0 >= _restore_audio_at:
 		_restore_forest_audio()
 	_update_debug_overlay(context)
 
-func _try_roaming_event() -> void:
+func _try_roaming_event() -> bool:
+	_event_stats.roaming_attempts += 1
 	if Time.get_ticks_msec() / 1000.0 < _global_event_ready_at:
-		return
+		_event_stats.cooldown_blocked += 1
+		event_diagnostic.emit("global_cooldown", "roaming")
+		return false
 	var candidates: Array[Dictionary] = []
 	for anchor in _anchors:
 		var p: Vector3 = anchor.get("position", Vector3.ZERO)
@@ -365,7 +381,9 @@ func _try_roaming_event() -> void:
 		if _player.global_position.distance_to(p) <= 38.0 and Time.get_ticks_msec() / 1000.0 >= float(_region_cooldowns.get(region, 0.0)):
 			candidates.append(anchor)
 	if candidates.is_empty():
-		return
+		_event_stats.no_anchor += 1
+		event_diagnostic.emit("no_anchor_within_38m", "roaming")
+		return false
 	var total_weight := 0.0
 	var weights: Array[float] = []
 	for candidate in candidates:
@@ -381,7 +399,7 @@ func _try_roaming_event() -> void:
 			selected = index
 			break
 	var anchor: Dictionary = candidates[selected]
-	_play_context_event(str(anchor.get("category", "woods")), anchor)
+	return _play_context_event(str(anchor.get("category", "woods")), anchor)
 
 func _nearest_anchor(position: Vector3) -> Dictionary:
 	var best: Dictionary = {}
@@ -393,29 +411,40 @@ func _nearest_anchor(position: Vector3) -> Dictionary:
 			best = anchor
 	return best
 
-func _play_context_event(category: String, anchor: Dictionary) -> void:
+func _play_context_event(category: String, anchor: Dictionary) -> bool:
 	if anchor.is_empty() or not is_instance_valid(_player) or Time.get_ticks_msec() / 1000.0 < _story_broadcast_until:
-		return
+		return false
 	var now := Time.get_ticks_msec() / 1000.0
+	var horror_level := str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))
+	if horror_level == "high" and int(_event_stats.get("scheduled", 0)) >= 10:
+		_event_stats.budget_rejected += 1
+		event_diagnostic.emit("extreme_optional_event_budget_reached", str(anchor.get("id", category)))
+		return false
 	var region := _region_name(category)
 	if now < float(_region_cooldowns.get(region, 0.0)) or now < _global_event_ready_at:
-		return
+		_event_stats.cooldown_blocked += 1
+		event_diagnostic.emit("region_or_global_cooldown", str(anchor.get("id", category)))
+		return false
 	var point: Vector3 = anchor.get("position", _player.global_position)
 	var cue := _choose_cue(category)
 	if cue.is_empty():
-		return
+		_event_stats.no_eligible_cue += 1
+		event_diagnostic.emit("no_eligible_cue_after_cooldowns", str(anchor.get("id", category)))
+		return false
 	var cue_id := str(cue.id)
 	if cue_id == _last_event_id or now < float(_anchor_cooldowns.get(cue_id, 0.0)):
-		return
-	var horror_level := str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))
-	var accessibility_scale := 0.48 if horror_level == "low" else (1.18 if horror_level == "high" else 1.0)
+		_event_stats.cooldown_blocked += 1
+		event_diagnostic.emit("cue_cooldown_or_immediate_repeat", cue_id)
+		return false
+	var accessibility_scale := 0.48 if horror_level == "low" else (1.25 if horror_level == "high" else 1.0)
 	var authored_probability := float(cue.get("probability", 0.4))
 	if horror_level == "high":
-		authored_probability = maxf(authored_probability, 0.52 if bool(cue.get("strong", false)) else 0.68)
+		authored_probability = maxf(authored_probability, 0.72 if bool(cue.get("strong", false)) else 0.82)
 	var activation := 1.0 if not _forced_cue_id.is_empty() else authored_probability * accessibility_scale
 	if _rng.randf() > clampf(activation, 0.05, 0.98):
-		_region_cooldowns[region] = now + _rng.randf_range(18.0, 30.0)
-		return
+		_event_stats.probability_rejected += 1
+		event_diagnostic.emit("activation_probability_rejected", cue_id)
+		return false
 	var kind := str(cue.get("kind", "sound"))
 	var key := str(cue.get("audio", ""))
 	var volume_offset := -13.0
@@ -423,49 +452,75 @@ func _play_context_event(category: String, anchor: Dictionary) -> void:
 		volume_offset = clampf(-13.0 + linear_to_db(maxf(0.05, float(SettingsManager.get_all_settings().get("jumpscare_volume", 0.75)))), -28.0, -8.0)
 	var visible_to_player := _is_target_visible(point)
 	var visual_kind := kind in ["apparition", "crossing", "lightning", "jumpscare"]
+	var presented := false
+	var presentation := ""
 	if kind == "car_horn":
-		AudioManager.play_positional_sfx(key, point + Vector3.UP * 0.5, 34.0, -13.0, "horror")
+		presented = AudioManager.play_positional_sfx(key, point + Vector3.UP * 0.5, 34.0, -13.0, "horror")
+		presentation = "audio"
 		_pulse_wreck_light(point)
 	elif kind == "silence":
 		_begin_silence()
+		presented = true
+		presentation = "environment"
 		if not key.is_empty():
-			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), 40.0, volume_offset, "horror")
+			presented = AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), 40.0, volume_offset, "horror") or presented
+			presentation = "audio_environment"
 	elif kind == "flashlight":
-		_disturb_flashlight()
+		presented = _disturb_flashlight()
+		presentation = "environment"
 		if not key.is_empty():
-			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "behind")), point), 38.0, volume_offset, "horror")
+			var audio_played := AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "behind")), point), 38.0, volume_offset, "horror")
+			presented = audio_played or presented
+			presentation = "audio_environment"
 	elif kind == "lightning":
 		if visible_to_player and _is_facing(point):
-			_reveal_with_lightning(point, cue)
+			presented = _reveal_with_lightning(point, cue)
+			presentation = "visual_audio"
 		elif not key.is_empty():
-			AudioManager.play_positional_sfx(key, _position_for_direction("far", point), 64.0, volume_offset, "horror")
+			presented = AudioManager.play_positional_sfx(key, _position_for_direction("far", point), 64.0, volume_offset, "horror")
+			presentation = "audio"
 	elif kind in ["apparition", "crossing", "jumpscare"]:
 		if visible_to_player and _is_facing(point):
 			var spawned := _spawn_apparition(point, str(cue.get("style", "still")))
+			presented = spawned
+			presentation = "visual"
 			if not key.is_empty():
 				if kind == "jumpscare":
 					AudioManager.play_horror_stinger(key, point, 36.0, -14.0)
 				else:
-					AudioManager.play_positional_sfx(key, point, 36.0, volume_offset, "horror")
+					presented = AudioManager.play_positional_sfx(key, point, 36.0, volume_offset, "horror") or presented
+					if not spawned: presentation = "audio"
 			if spawned and kind == "jumpscare" and _fear.intensity >= 0.4:
 				_jumpscare.play(get_tree(), point, "", float(cue.get("intensity", 0.75)))
 		elif visual_kind:
-			_pending_look = {"expires": now + 8.0, "point": point, "cue": cue.duplicate(true)}
+			_pending_look = {"expires": now + 10.0, "point": point, "cue": cue.duplicate(true)}
 			if not key.is_empty() and kind != "jumpscare":
-				AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "behind")), point), 38.0, volume_offset, "horror")
+				presented = AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "behind")), point), 38.0, volume_offset, "horror")
+				presentation = "audio"
+			else:
+				presented = true # Deferred visual is counted only after it is actually spawned.
 	else:
 		if not key.is_empty():
-			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), float(cue.get("range", 44.0)), volume_offset, "horror")
+			presented = AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), float(cue.get("range", 44.0)), volume_offset, "horror")
+			presentation = "audio"
+	if not presented:
+		_event_stats.presentation_failed += 1
+		event_diagnostic.emit("presentation_failed", cue_id)
+		return false
 	if bool(cue.get("strong", false)):
 		_strong_event_ready_at = now + _rng.randf_range(40.0, 75.0)
-	var region_gap := _rng.randf_range(11.0, 24.0)
+	var region_gap := _rng.randf_range(6.0, 12.0) if horror_level == "high" else _rng.randf_range(11.0, 24.0)
 	_region_cooldowns[region] = now + region_gap
 	var anchor_id := str(anchor.get("id", category))
 	_anchor_cooldowns[anchor_id] = now + float(anchor.get("cooldown", 95.0))
 	_anchor_cooldowns[cue_id] = now + float(cue.get("cooldown", 100.0))
 	_last_event_id = cue_id
 	_last_event_time = now
-	_global_event_ready_at = now + (_rng.randf_range(28.0, 48.0) if bool(cue.get("strong", false)) else _rng.randf_range(10.0, 20.0))
+	_event_stats.scheduled += 1
+	if horror_level == "high":
+		_global_event_ready_at = now + (_rng.randf_range(22.0, 34.0) if bool(cue.get("strong", false)) else _rng.randf_range(15.0, 25.0))
+	else:
+		_global_event_ready_at = now + (_rng.randf_range(28.0, 48.0) if bool(cue.get("strong", false)) else _rng.randf_range(10.0, 20.0))
 	_fear.add_fear(float(cue.get("fear", 0.08)))
 	_update_heartbeat()
 	var event_resource: ForestHorrorEvent = HorrorEventScript.new()
@@ -483,8 +538,12 @@ func _play_context_event(category: String, anchor: Dictionary) -> void:
 	event_resource.visual_id = str(cue.get("style", ""))
 	event_resource.spawn_position = point
 	event_started.emit(event_resource.event_id, event_resource.category, event_resource.kind)
+	if not visual_kind or (visible_to_player and _is_facing(point) and presented):
+		_event_stats.experienced += 1
+		event_experienced.emit(cue_id, category, kind, presentation)
 	if bool(SettingsManager.get_all_settings().get("horror_debug_mode", false)) and OS.has_feature("editor"):
 		_last_event_id = cue.event_id
+	return true
 
 func _region_name(category: String) -> String:
 	if category in ["accident", "key_region"]: return "start"
@@ -592,6 +651,10 @@ func _process_pending_look() -> void:
 	if not _is_target_visible(point): return
 	var cue: Dictionary = _pending_look.get("cue", {})
 	var spawned := _spawn_apparition(point, str(cue.get("style", "still")))
+	if spawned:
+		var event_id := str(cue.get("id", "deferred_visual"))
+		_event_stats.experienced += 1
+		event_experienced.emit(event_id, str(cue.get("category", "woods")), str(cue.get("kind", "apparition")), "visual")
 	if spawned and str(cue.get("kind", "")) == "jumpscare" and _fear.intensity > 0.42:
 		AudioManager.play_horror_stinger(str(cue.get("audio", "jumpscare_stinger")), point, 36.0, -14.0)
 		_jumpscare.play(get_tree(), point, "", float(cue.get("intensity", 0.8)))
@@ -633,9 +696,10 @@ func _spawn_apparition(anchor_position: Vector3, style: String = "still") -> boo
 	if not found_point:
 		return false
 	if style in ["crossing", "close", "ambush"]:
-		if is_instance_valid(_active_stalker) and _active_stalker.has_method("trigger_horror_encounter"):
+		var stalker := _nearest_usable_stalker(68.0)
+		if stalker != null and stalker.has_method("trigger_horror_encounter"):
 			var action := "crossing" if style == "crossing" else "ambush"
-			return bool(_active_stalker.call("trigger_horror_encounter", action, spawn_point))
+			return bool(stalker.call("trigger_horror_encounter", action, spawn_point))
 		return false
 	if not is_instance_valid(_active_figure):
 		_active_figure = Node3D.new()
@@ -689,6 +753,23 @@ func _spawn_apparition(anchor_position: Vector3, style: String = "still") -> boo
 	)
 	apparition_visible.emit(style)
 	return true
+
+func _nearest_usable_stalker(max_distance: float) -> Node3D:
+	if not is_instance_valid(_player):
+		return null
+	var closest: Node3D
+	var closest_distance := max_distance
+	for candidate in get_tree().get_nodes_in_group("chapter_01_active_enemy"):
+		if not candidate is ForestStalker:
+			continue
+		var stalker := candidate as ForestStalker
+		if stalker.ai_state == &"dead":
+			continue
+		var distance := stalker.global_position.distance_to(_player.global_position)
+		if distance <= minf(max_distance, stalker.active_distance) and distance < closest_distance:
+			closest = stalker
+			closest_distance = distance
+	return closest
 
 func _create_figure_model(parent: Node3D) -> Node:
 	# Prefer the animated Mixamo rig; the static FBX is only a last-resort shape.
@@ -841,11 +922,11 @@ func report_monster_pressure(amount: float) -> void:
 	_fear.add_fear(clampf(amount, 0.0, 0.35))
 	_update_heartbeat()
 
-func _disturb_flashlight() -> void:
+func _disturb_flashlight() -> bool:
 	if not is_instance_valid(_player) or not bool(_player.get("flashlight_on")):
-		return
+		return false
 	var light := _player.get_node_or_null("Head/Camera3D/Flashlight") as SpotLight3D
-	if light == null: return
+	if light == null: return false
 	var saved_energy := light.light_energy
 	var reduce_flash := bool(SettingsManager.get_all_settings().get("reduced_flashing", false))
 	var dip := 0.68 if reduce_flash else 0.22
@@ -853,15 +934,14 @@ func _disturb_flashlight() -> void:
 	tween.tween_property(light, "light_energy", saved_energy * dip, 0.32)
 	tween.tween_property(light, "light_energy", saved_energy * 0.52, 0.18)
 	tween.tween_property(light, "light_energy", saved_energy, 0.62)
+	return true
 
-func _reveal_with_lightning(position: Vector3, cue: Dictionary) -> void:
+func _reveal_with_lightning(position: Vector3, cue: Dictionary) -> bool:
 	if bool(SettingsManager.get_all_settings().get("reduced_flashing", false)):
 		var audio_key := str(cue.get("audio", "thunderstorm"))
-		if not audio_key.is_empty(): AudioManager.play_positional_sfx(audio_key, position, 64.0, -10.0, "horror")
-		return
+		return not audio_key.is_empty() and AudioManager.play_positional_sfx(audio_key, position, 64.0, -10.0, "horror")
 	if not _spawn_apparition(position, str(cue.get("style", "still"))):
-		AudioManager.play_positional_sfx("thunderstorm", position, 64.0, -9.0, "horror")
-		return
+		return AudioManager.play_positional_sfx("thunderstorm", position, 64.0, -9.0, "horror")
 	var reveal_light := OmniLight3D.new()
 	reveal_light.name = "BriefStormReveal"
 	reveal_light.light_color = Color(0.52, 0.64, 0.84)
@@ -875,6 +955,7 @@ func _reveal_with_lightning(position: Vector3, cue: Dictionary) -> void:
 	light_tween.tween_interval(0.22)
 	light_tween.tween_property(reveal_light, "light_energy", 0.0, 0.4)
 	light_tween.tween_callback(reveal_light.queue_free)
+	return true
 
 func request_zone_event(event_id: String, category: String, position: Vector3) -> void:
 	if Time.get_ticks_msec() / 1000.0 < _story_broadcast_until:
@@ -935,6 +1016,7 @@ func _trigger_castle_key_event() -> void:
 	_update_heartbeat()
 	_begin_silence()
 	_disturb_flashlight()
+	_record_story_event("castle_key_horror", "key_region", "story_event", "environment")
 	_key_reveal_timer = Timer.new()
 	_key_reveal_timer.name = "KeyHorrorRevealDelay"
 	_key_reveal_timer.one_shot = true
@@ -964,7 +1046,9 @@ func on_castle_gate_unlocked() -> void:
 	if not is_instance_valid(_world) or not is_instance_valid(_player): return
 	_fear.add_fear(0.42)
 	_update_heartbeat()
-	_play_positional_sfx("forest_footsteps", "behind", _player.global_position, -11.0, 25.0)
+	var played := _play_positional_sfx("forest_footsteps", "behind", _player.global_position, -11.0, 25.0)
+	if played:
+		_record_story_event("castle_gate_unlocked_following_steps", "castle_approach", "story_audio", "audio")
 
 func on_castle_gate_opened() -> void:
 	const FLAG := "chapter_01_castle_gate_event"
@@ -973,7 +1057,9 @@ func on_castle_gate_opened() -> void:
 	SaveManager.save_game()
 	_fear.add_fear(0.48)
 	_update_heartbeat()
-	_play_positional_sfx("forest_footsteps", "behind", _player.global_position, -9.0, 26.0)
+	var played := _play_positional_sfx("forest_footsteps", "behind", _player.global_position, -9.0, 26.0)
+	if played:
+		_record_story_event("castle_gate_opened_following_steps", "castle_approach", "story_audio", "audio")
 	var gate_anchor := _nearest_anchor(_player.global_position)
 	var horror_level := str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))
 	if not gate_anchor.is_empty() and horror_level != "low":
@@ -983,9 +1069,13 @@ func on_castle_gate_opened() -> void:
 		else:
 			_pending_look = {"expires": Time.get_ticks_msec() / 1000.0 + 5.0, "point": target, "cue": {"id":"castle_gate_figure", "kind":"apparition", "style":"still", "intensity":0.45}}
 
-func _play_positional_sfx(key: String, direction: String, anchor: Vector3, volume_db: float, max_distance: float) -> void:
+func _play_positional_sfx(key: String, direction: String, anchor: Vector3, volume_db: float, max_distance: float) -> bool:
 	var position := _position_for_direction(direction, anchor)
-	AudioManager.play_positional_sfx(key, position, max_distance, volume_db, "horror")
+	return AudioManager.play_positional_sfx(key, position, max_distance, volume_db, "horror")
+
+func _record_story_event(event_id: String, category: String, kind: String, presentation: String) -> void:
+	_event_stats.experienced += 1
+	event_experienced.emit(event_id, category, kind, presentation)
 
 func _pulse_wreck_light(position: Vector3) -> void:
 	if not is_instance_valid(_world) or bool(SettingsManager.get_all_settings().get("reduced_flashing", false)):
@@ -1016,6 +1106,23 @@ func _pulse_wreck_light(position: Vector3) -> void:
 
 func _debug_enabled() -> bool:
 	return OS.has_feature("editor") and bool(SettingsManager.get_all_settings().get("horror_debug_mode", false))
+
+func get_event_diagnostics() -> Dictionary:
+	return _event_stats.duplicate(true)
+
+func _emit_diagnostic_summary() -> void:
+	if not _debug_enabled():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _last_diagnostic_emit < 20.0:
+		return
+	_last_diagnostic_emit = now
+	print("HORROR_DIRECTOR_DIAGNOSTICS %s position=%s pending_look=%s stalker_state=%s" % [
+		JSON.stringify(_event_stats),
+		str(_player.global_position if is_instance_valid(_player) else Vector3.ZERO),
+		str(not _pending_look.is_empty()),
+		str(_active_stalker.get("ai_state") if is_instance_valid(_active_stalker) else "none")
+	])
 
 func set_debug_seed(seed_value: int) -> void:
 	if _debug_enabled(): _rng.seed = seed_value

@@ -59,3 +59,27 @@ Updated 2026-12-09. This checklist is the handoff source of truth for Module 01 
 - Emergency radio MP3 source/redistribution rights remain unverified; distributable presets must exclude it and use static/subtitle fallback.
 - ADB reports no authorized Android device; physical installation, landscape rotation and on-device FPS remain pending.
 - The zombie approach/vanish/reappear defect was traced to scripted teleport repositioning plus distance-boundary visibility/despawn state changes. Routine chase requests now require the existing stalker to be within range; far-range updates reduce AI/collision work without hiding or moving the actor. The focused behavior regression passes.
+
+## Phase 07.5 handoff note — 2026-12-09
+
+The active zombie no longer has LOD-driven visibility/simulation toggles during alert, chase or attack. Its active simulation range is 145 m and it is not teleported; far pursuit resolves to search. `tests/expanded_forest_validation.tscn` now asserts stable transform/visibility/physics across a vegetation LOD toggle. See `docs/PHASE_07_5_TASKS.md` for the current route-A results and remaining Phase 07.5 work.
+
+## Phase 07.5 validation note — 2026-12-09
+
+Three accelerated automated end-to-end routes now complete: normal 533.10s, exploration 573.88s, survival 536.93s (4x simulation), all with castle transition. The normal route records one real damage hit and medkit use; the survival route evaded four attacks. These results remain below the 12–18 minute target and are not human-tested. See `docs/PHASE_07_5_TASKS.md` for exact event counts and outstanding items. The forest chase LOD and stunned-monster collision fixes pass focused tests.
+
+### Phase 07.5 final measured state (supersedes earlier in-progress figures)
+
+- Final normal route A: 533.10 gameplay seconds (8m 53s); 17 visual, 8 journey audio, 8 HorrorDirector presentations, 6 chases, 4 attacks (one actual hit, three misses), one 18-point health loss and medkit recovery, 47.46 s longest horror gap; successful castle transition.
+- Final exploration route B: 573.88 seconds (9m 34s); 19 visual, 10 audio, 7 HorrorDirector presentations, 7 chases, two missed attacks, no damage; successful castle transition.
+- Final survival route C: 536.93 seconds (8m 57s); 17 visual, 8 audio, 9 HorrorDirector presentations, 6 chases, four misses while evading, no damage; successful castle transition.
+- Route simulations used Engine.time_scale 4 and scripted input. They do not meet the 12-18 minute goal, and do not substitute for human play or phone testing.
+- Exported Windows release: `builds/windows/TheLastVow_Module01_HorrorFinal.exe` (109,168,640 bytes), SHA-256 `110B8B09FF2571D452FBD704E15E7DF24076BC7671615297AA0B458773E1F91A`. Headless startup exited successfully.
+- Exported Android debug APK: `builds/android/TheLastVow_Module01_HorrorFinal.apk` (410,236,797 bytes), SHA-256 `21554DDE60960F5AB0C958089F56711952940F164CB8745ECBB9C9003ADD608B`. `apksigner` v2/v3 verification passed; manifest package is `com.shubham.thelastvow.mobiletest`, min API 24, target API 36, Game category 1, screen orientation 11 (sensor landscape). No authorized device is connected. aapt2 reports the existing missing optional `mipmap/themed_icon` file warning; export and signatures still pass.
+- Focused tests passing: `tests/expanded_forest_validation.tscn`, `tests/phase07_enemy_integration_test.tscn`, and all three scripted routes. Windows and APK builds exclude `audio/emergency_audio.mp3` using the curated preset filter.
+
+### Phase 07.5 final correction (2026-12-09)
+
+The later completed route runs supersede the earlier 547.55-second measurement and attack counts above. Final automated route times were 533.10 s (A), 573.88 s (B), and 536.93 s (C); all reached the castle transition. The tested route remains below the requested 12-18 minutes. They were accelerated scripted simulations, not human play.
+
+The latest exported artifacts are `builds/windows/TheLastVow_Module01_HorrorFinal.exe` and `builds/android/TheLastVow_Module01_HorrorFinal.apk`, with hashes and APK signature/manifest details in `docs/PHASE_07_5_TASKS.md`. The APK was not installed on a phone because no authorized ADB device was connected. Do not confuse these with earlier Phase 07.3 export records.

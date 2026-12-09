@@ -5,6 +5,7 @@ class_name ForestStalker
 
 signal state_changed(previous_state: StringName, next_state: StringName)
 signal attack_hit(attack_id: StringName, damage: float)
+signal attack_resolved(attack_id: StringName, hit: bool, damage: float)
 signal first_chase_started
 
 const ANIMATIONS: AnimationLibrary = preload("res://resources/enemies/zombie_animation_library.tres")
@@ -24,7 +25,7 @@ const DEAD_STATE := &"dead"
 @export var stalk_speed := 2.15
 @export var chase_speed := 4.55
 @export var attack_range := 1.72
-@export var active_distance := 68.0
+@export var active_distance := 145.0
 @export var attack_damage_primary := 18.0
 @export var attack_damage_secondary := 26.0
 @export var successful_hit_audio_key := ""
@@ -62,6 +63,8 @@ var _scripted_goal_active := false
 var _hunt_timer := 0.0
 var _hidden_chase_timer := 0.0
 var _terminal_retreat := false
+var _scripted_chase_lock := 0.0
+var _far_simulation_disabled := false
 
 func _ready() -> void:
 	add_to_group("chapter_01_active_enemy")
@@ -100,6 +103,35 @@ func configure(target_player: FirstPersonPlayer, route_points: Array[Vector3]) -
 	if not patrol_points.is_empty():
 		_patrol_index = 0
 
+func configure_encounter_number(encounter_number: int) -> void:
+	# Staged encounters alternate the opening attack so both imported clips are
+	# exercised during ordinary route play, rather than every pursuer opening
+	# with the same move.
+	_attack_sequence = 1 if encounter_number % 2 == 1 else 0
+
+func set_far_simulation_enabled(enabled: bool) -> void:
+	# Never suspend a chase or attack because of the vegetation LOD radius. The
+	# actor stays at its current world position; only calm stalk/search states
+	# may use the low-cost far simulation path.
+	if not enabled and ai_state in [ALERT_STATE, CHASE_STATE, ATTACK_STATE]:
+		enabled = true
+	if _far_simulation_disabled == not enabled:
+		return
+	_far_simulation_disabled = not enabled
+	if enabled:
+		set_physics_process(true)
+		if ai_state not in [DORMANT_STATE, DEAD_STATE]:
+			set_deferred("collision_layer", 1)
+			set_deferred("collision_mask", 1)
+		return
+	velocity = Vector3.ZERO
+	if ai_state in [CHASE_STATE, ATTACK_STATE]:
+		_set_state(SEARCH_STATE)
+	_set_animation(&"idle")
+	set_deferred("collision_layer", 0)
+	set_deferred("collision_mask", 0)
+	set_physics_process(false)
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player) or player.is_dead:
 		velocity = Vector3.ZERO
@@ -118,23 +150,26 @@ func _physics_process(delta: float) -> void:
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_flashlight_stun_cooldown = maxf(0.0, _flashlight_stun_cooldown - delta)
 	_hunt_timer -= delta
+	_scripted_chase_lock = maxf(0.0, _scripted_chase_lock - delta)
 	_wake_timer += delta
 	var distance := global_position.distance_to(player.global_position)
 	if distance > active_distance:
 		velocity = Vector3.ZERO
 		_update_positional_audio(false, distance)
 		if ai_state not in [DORMANT_STATE, DEAD_STATE]:
-			# Simulate less beyond the nearby AI radius, but keep the actor at its
-			# actual location and visible. Re-entering range resumes that state;
-			# it never disappears and respawns as the player crosses a distance edge.
+			# Suspend distant navigation without changing position or visibility.
+			# End a chase fairly outside the extended range, so it cannot resume as
+			# a run-pose pop-in when the player returns later.
 			set_deferred("collision_layer", 0)
 			set_deferred("collision_mask", 0)
 			if ai_state in [CHASE_STATE, ATTACK_STATE]:
 				_set_state(SEARCH_STATE)
+				_set_animation(&"walk")
 		return
 	if ai_state not in [DORMANT_STATE, DEAD_STATE]:
-		collision_layer = 1
-		collision_mask = 1
+		var can_block_player := ai_state != STUN_STATE
+		collision_layer = 1 if can_block_player else 0
+		collision_mask = 1 if can_block_player else 0
 	if ai_state == DORMANT_STATE:
 		if GameManager.has_item("flashlight") and _wake_timer >= 10.0:
 			visible = true
@@ -203,6 +238,8 @@ func _update_awareness(delta: float, distance: float) -> void:
 	var detected := (los and distance < visual_range and (in_front or distance < 3.0)) or distance < hearing_radius and (sprinting or distance < 6.5)
 	if detected:
 		_last_known_player_position = player.global_position
+		if _scripted_chase_lock > 0.0 and ai_state in [STALK_STATE, ALERT_STATE, SEARCH_STATE]:
+			return
 		if ai_state == STALK_STATE and _visibility_time < 0.3:
 			_set_state(ALERT_STATE)
 		elif ai_state in [ALERT_STATE, SEARCH_STATE] and (in_front or sprinting or distance < 8.0):
@@ -288,6 +325,10 @@ func trigger_horror_encounter(action: String, encounter_position: Vector3) -> bo
 	## This never teleports the actor; it routes from its actual current position.
 	if not is_instance_valid(player) or player.is_dead or ai_state == DEAD_STATE:
 		return false
+	# Journey beats can revisit the same region every few seconds. Do not let a
+	# second scripted cue reset the pursuit timer and restart the same chase.
+	if _scripted_chase_lock > 0.0 and action in ["ambush", "chase", "lunge"]:
+		return false
 	if global_position.distance_to(player.global_position) > active_distance:
 		return false
 	visible = true
@@ -303,6 +344,8 @@ func trigger_horror_encounter(action: String, encounter_position: Vector3) -> bo
 		_path_timer = 0.0
 		_set_animation(&"run")
 	elif action in ["ambush", "chase", "lunge"]:
+		_scripted_chase_lock = 72.0
+		_hunt_timer = maxf(_hunt_timer, 72.0)
 		_set_state(CHASE_STATE)
 		_set_animation(&"run")
 	else:
@@ -404,11 +447,17 @@ func _perform_synced_attack(attack_name: StringName, damage: float, hit_fraction
 	var attack_audio := "monster_growl" if attack_name == &"attack_primary" else "monster_roar"
 	AudioManager.play_positional_sfx(attack_audio, global_position + Vector3.UP, 22.0, -17.0, "monster")
 	var distance := global_position.distance_to(player.global_position)
-	if distance <= attack_range + 0.2 and _has_line_of_sight():
+	var in_strike_volume := distance <= attack_range + 0.2 and _has_line_of_sight()
+	var health_before := player.health
+	if in_strike_volume:
 		player.take_damage(damage)
-		attack_hit.emit(attack_name, damage)
+	var damage_applied := maxf(0.0, health_before - player.health)
+	var hit := damage_applied > 0.001
+	if hit:
+		attack_hit.emit(attack_name, damage_applied)
 		if not successful_hit_audio_key.is_empty():
 			AudioManager.play_positional_sfx(successful_hit_audio_key, player.global_position + Vector3.UP * 0.8, 10.0, -18.0, "monster")
+	attack_resolved.emit(attack_name, hit, damage_applied)
 	await get_tree().create_timer(maxf(0.08, duration * (1.0 - hit_fraction))).timeout
 	if not is_inside_tree() or ai_state != ATTACK_STATE:
 		return
@@ -463,6 +512,9 @@ func has_required_animation_clips() -> bool:
 
 func current_animation_name() -> StringName:
 	return _playback.get_current_node() if _playback != null else &""
+
+func is_in_active_pursuit() -> bool:
+	return ai_state in [ALERT_STATE, CHASE_STATE, ATTACK_STATE]
 
 func _move_on_navigation(speed: float, delta: float) -> void:
 	if _path_timer <= 0.0:
@@ -528,8 +580,19 @@ func _set_state(next_state: StringName) -> void:
 	ai_state = next_state
 	_state_time = 0.0
 	_hidden_chase_timer = 0.0
+	if next_state == STUN_STATE:
+		# A successful flashlight stun is the player's escape opportunity. Keep
+		# the animated monster in the scene but let Khushi pass its immobile body.
+		set_deferred("collision_layer", 0)
+		set_deferred("collision_mask", 0)
+	elif next_state not in [DORMANT_STATE, DEAD_STATE] and not _far_simulation_disabled:
+		set_deferred("collision_layer", 1)
+		set_deferred("collision_mask", 1)
 	state_changed.emit(previous, next_state)
 	if next_state == CHASE_STATE:
+		# Native awareness-triggered chases also reserve the encounter. Without
+		# this, a scripted route beat can restart an already active pursuit.
+		_scripted_chase_lock = maxf(_scripted_chase_lock, 72.0)
 		_last_known_player_position = player.global_position if is_instance_valid(player) else global_position
 		HorrorDirector.report_monster_pressure(0.2)
 		var now := Time.get_ticks_msec() / 1000.0

@@ -14,6 +14,9 @@ func _run() -> void:
 		await get_tree().process_frame
 	await get_tree().create_timer(2.5).timeout
 	var expansion := chapter.get_node("ExpandedForest")
+	var staged_pursuers := _count_prefix(expansion, "ForestPursuer_")
+	_check(staged_pursuers == 6, "six animated pursuers are pre-positioned at authored setpieces without relocating the active zombie")
+	_check(_staged_pursuers_are_lod_gated(chapter, expansion), "distant setpiece pursuers are disabled until their region is nearby")
 	_check(expansion.chunks.size() == 15, "15 distance-activated extension chunks build")
 	_check(expansion.get_node_or_null("ExpandedForestBoundary") is StaticBody3D, "expanded boundary has a far cap and side barriers")
 	_check(HorrorDirector._anchors.size() >= 100 and HorrorDirector._zones.size() == HorrorDirector._anchors.size(), "extension encounters use the shared spatial HorrorDirector")
@@ -33,6 +36,7 @@ func _run() -> void:
 	_check(_checkpoint_detour_is_clear(chapter), "quarantine rubble blocks the old road while the marked detour is clear")
 	_check(_tree_collisions_are_spatially_activated(chapter, expansion), "distant tree collision batches disable and reactivate with nearby chunks")
 	await _check_stalker_route(chapter)
+	_check(_active_pursuer_survives_lod_boundary(expansion), "active monster keeps its position, visibility and simulation across the vegetation LOD boundary")
 	print("EXPANDED_FOREST_VALIDATION %s path_m=%.1f chunks=%d grass=%d anchors=%d loops=%d" % ["PASS" if failures == 0 else "FAIL", path_length, expansion.chunks.size(), grass_instances, HorrorDirector._anchors.size(), branch_count])
 	chapter.queue_free()
 	await get_tree().process_frame
@@ -159,6 +163,31 @@ func _count_grass(node: Node) -> int:
 	for child in node.get_children():
 		count += _count_grass(child)
 	return count
+
+func _staged_pursuers_are_lod_gated(chapter: Node3D, expansion: Node3D) -> bool:
+	var gated := 0
+	var total := 0
+	for child in expansion.get_children():
+		if child is ForestStalker and child.name.begins_with("ForestPursuer_"):
+			total += 1
+			if not child.is_physics_processing() and child.get_node("AnimationTree").active and not child.visible:
+				gated += 1
+	return total == 6 and gated >= 5 and chapter.get_node("GeneratedEnvironment/Chapter01ForestStalker").visible == false
+
+func _active_pursuer_survives_lod_boundary(expansion: Node3D) -> bool:
+	var stalker: ForestStalker
+	for child in expansion.get_children():
+		if child is ForestStalker and child.name.begins_with("ForestPursuer_"):
+			stalker = child as ForestStalker
+			break
+	if stalker == null:
+		return false
+	stalker.activate_for_test()
+	stalker.set_test_state(&"chase")
+	var original_position := stalker.global_position
+	stalker.set_far_simulation_enabled(false)
+	stalker.set_far_simulation_enabled(true)
+	return stalker.visible and stalker.is_physics_processing() and stalker.global_position.is_equal_approx(original_position)
 
 func _check(condition: bool, message: String) -> void:
 	if condition:

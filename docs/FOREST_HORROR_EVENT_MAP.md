@@ -141,3 +141,34 @@ Audio manager integration and six existing gameplay regressions passed. `builds/
 - The frozen-figure defect is fixed. `HorrorDirector._spawn_apparition` now uses `assets/animations/Zombie Idle.fbx` plus `resources/enemies/zombie_animation_library.tres`, with the existing near-black silhouette material and mobile visibility limits. `still` figures animate and step forward; `crossing` figures run across the road; `close`/`jumpscare` figures cover the final metres quickly. The static 120,666-triangle FBX is only a last-resort fallback.
 - Crouching now hides. Visual detection falls from 15 m to 6.5 m, and a chase breaks into search when the player stays crouched, out of line of sight and more than 5 m away for 1.35 s. Sprinting still raises detection to 23 m. This adds an escape route without changing the existing flashlight stun or gate-threshold retreat.
 - `tests/module1_monster_behavior_test.tscn` passes 20/20 checks (animated watcher clip/motion/despawn, 15 m Ã¢â€ â€™ 6.5 m crouch range, chaseÃ¢â€ â€™search, live navigation/animation/skeleton motion, real 100 Ã¢â€ â€™ 82 attack damage). The content guard reports 51 authored cues, 19 authored visual beats, 31 sound cues, 9 strong cues and 58 chapter anchors.
+
+## Phase 07.5 update � 2026-12-09
+
+- Fixed the `expanded_forest.gd` loop indentation parse failure. Godot 4.7.2 editor scan and Chapter 1 scene loading now succeed.
+- Corrected monster behavior at vegetation LOD boundaries: active alert/chase/attack pursuers stay simulated and visible with a stable world transform; active range is 145 m; distant chase resolves to search without hiding or relocating the actor. Natural and scripted chases share a 72-second lock.
+- Automated route A (4x simulation) completed in 547.55 gameplay seconds (9m 08s), traversed 2,208.1 m, recorded 18 visual appearances, 8 audio cues, 8 additional HorrorDirector presentations, 6 chase starts and 5 attacks (2 hits, 3 misses). Both attack clips played; the existing medkit healed the 18 damage. Gate transition succeeded; measured p95 was 16.67 ms on desktop. It is not a human playthrough.
+- The route remains below the 12�18 minute goal at 9.13 minutes. Do not treat Phase 07.5 as complete. No Android performance result is available.
+
+## Phase 07.5 route validation addendum � 2026-12-09
+
+- Normal A: 533.10 simulated seconds (8m 53s), 2,208.1 m; 17 visuals, 8 journey audio cues, 8 additional HorrorDirector presentations, 6 chase starts, 4 attacks (1 actual hit / 3 misses), 18 health damage followed by medical-kit recovery, 47.46 s longest recorded horror gap, 16.67 ms desktop p95; gate transition passed.
+- Wrong-turn/exploration B: 573.88 simulated seconds (9m 34s), 19 visuals, 10 audio cues, 7 director presentations, 7 chase starts, 2 missed attacks, no damage, 65.93 s longest gap, 16.67 ms p95; all four authored exploration loops and castle transition passed.
+- Survival C: 536.93 simulated seconds (8m 57s), 17 visuals, 8 audio cues, 9 director presentations, 6 chase starts, 4 missed attacks during evasion, no damage, 47.46 s longest gap, 16.67 ms p95; castle transition passed.
+- All routes used 4x accelerated Godot simulation and automated steering; they are not human gameplay sessions. The current 8m53s�9m34s results remain below the 12�18 minute goal. Horror event targets are close on total recorded categories, but visual and standalone audio counts vary below requested minimums in some routes. No APK/EXE from this phase or Android device test is claimed.
+- The initial survival route failure was traced to solid signpost collision and a stunned pursuer blocking the waypoint. Trail signs now remain visual-only; flashlight stun clears only the monster's blocking collision and restores it after recovery. The script test uses the built exploration-loop mesh points and clue's actual 3.5 m interaction range.
+
+### Phase 07.5 final measured state (supersedes earlier in-progress figures)
+
+- Final normal route A: 533.10 gameplay seconds (8m 53s); 17 visual, 8 journey audio, 8 HorrorDirector presentations, 6 chases, 4 attacks (one actual hit, three misses), one 18-point health loss and medkit recovery, 47.46 s longest horror gap; successful castle transition.
+- Final exploration route B: 573.88 seconds (9m 34s); 19 visual, 10 audio, 7 HorrorDirector presentations, 7 chases, two missed attacks, no damage; successful castle transition.
+- Final survival route C: 536.93 seconds (8m 57s); 17 visual, 8 audio, 9 HorrorDirector presentations, 6 chases, four misses while evading, no damage; successful castle transition.
+- Route simulations used Engine.time_scale 4 and scripted input. They do not meet the 12-18 minute goal, and do not substitute for human play or phone testing.
+- Exported Windows release: `builds/windows/TheLastVow_Module01_HorrorFinal.exe` (109,168,640 bytes), SHA-256 `110B8B09FF2571D452FBD704E15E7DF24076BC7671615297AA0B458773E1F91A`. Headless startup exited successfully.
+- Exported Android debug APK: `builds/android/TheLastVow_Module01_HorrorFinal.apk` (410,236,797 bytes), SHA-256 `21554DDE60960F5AB0C958089F56711952940F164CB8745ECBB9C9003ADD608B`. `apksigner` v2/v3 verification passed; manifest package is `com.shubham.thelastvow.mobiletest`, min API 24, target API 36, Game category 1, screen orientation 11 (sensor landscape). No authorized device is connected. aapt2 reports the existing missing optional `mipmap/themed_icon` file warning; export and signatures still pass.
+- Focused tests passing: `tests/expanded_forest_validation.tscn`, `tests/phase07_enemy_integration_test.tscn`, and all three scripted routes. Windows and APK builds exclude `audio/emergency_audio.mp3` using the curated preset filter.
+
+### Phase 07.5 final correction (2026-12-09)
+
+The later completed route runs supersede the earlier 547.55-second measurement and attack counts above. Final automated route times were 533.10 s (A), 573.88 s (B), and 536.93 s (C); all reached the castle transition. The tested route remains below the requested 12-18 minutes. They were accelerated scripted simulations, not human play.
+
+The latest exported artifacts are `builds/windows/TheLastVow_Module01_HorrorFinal.exe` and `builds/android/TheLastVow_Module01_HorrorFinal.apk`, with hashes and APK signature/manifest details in `docs/PHASE_07_5_TASKS.md`. The APK was not installed on a phone because no authorized ADB device was connected. Do not confuse these with earlier Phase 07.3 export records.

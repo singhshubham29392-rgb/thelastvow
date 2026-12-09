@@ -31,6 +31,12 @@ func _run_test() -> void:
 	_check(stalker.ai_state == &"dormant", "stalker begins dormant and hidden")
 	stalker.activate_for_test()
 	_check(stalker.visible and stalker.collision_layer == 1, "test activation restores visible body collision")
+	stalker.set_test_state(&"stunned")
+	await get_tree().physics_frame
+	_check(stalker.visible and stalker.collision_layer == 0, "flashlight-stunned monster stays visible but stops blocking the escape path")
+	stalker.set_test_state(&"stalk")
+	await get_tree().physics_frame
+	_check(stalker.collision_layer == 1, "monster collision returns after its stun state ends")
 	stalker.successful_hit_audio_key = "car_horn" # Distinct test cue verifies the success-only hit-audio hook.
 	stalker.begin_test_attack()
 	await get_tree().create_timer(1.45).timeout

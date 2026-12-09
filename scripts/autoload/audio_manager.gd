@@ -1,6 +1,7 @@
 extends Node
 ## Centralized audio playback helpers; positional sounds are created at their world position.
 
+signal positional_sfx_rejected(key: String, group_id: String, reason: String)
 const AUDIO_REGISTRY := {
 	"night_ambience": "res://audio/tanweraman-night-ambience-with-cricket-sound-271304.mp3",
 	"wind": "res://audio/soundreality-wind-blowing-457954.mp3",
@@ -273,12 +274,17 @@ func track_positional_player(player: AudioStreamPlayer3D, group_id: String = "ga
 func play_positional_sfx(key: String, world_position: Vector3, max_distance: float = 24.0, volume_offset_db: float = 0.0, group_id: String = "gameplay") -> bool:
 	var stream := _get_stream(key)
 	if stream == null:
+		positional_sfx_rejected.emit(key, group_id, "stream_missing")
 		return false
 	_prune_positional_players()
+	if group_id == "horror":
+		_prune_inaudible_group_players(group_id)
 	if group_id == "horror" and _group_player_count(group_id) >= 3:
+		positional_sfx_rejected.emit(key, group_id, "horror_voice_limit")
 		return false
 	var scene := get_tree().current_scene
 	if scene == null:
+		positional_sfx_rejected.emit(key, group_id, "no_current_scene")
 		return false
 	for i in range(_positional_players.size() - 1, -1, -1):
 		if not is_instance_valid(_positional_players[i]) or not _positional_players[i].playing:
@@ -308,7 +314,29 @@ func play_positional_sfx(key: String, world_position: Vector3, max_distance: flo
 		player.queue_free()
 	)
 	player.play()
-	return player.playing
+	if not player.playing:
+		positional_sfx_rejected.emit(key, group_id, "playback_did_not_start")
+		return false
+	return true
+
+func _prune_inaudible_group_players(group_id: String) -> void:
+	# Sounds left far behind continue playing silently and used to occupy the
+	# horror concurrency limit until their entire recording ended. Retire only
+	# players that are beyond their configured audible distance.
+	var camera := get_viewport().get_camera_3d()
+	if camera == null or not _positional_groups.has(group_id):
+		return
+	var group_players: Array = _positional_groups[group_id]
+	for index in range(group_players.size() - 1, -1, -1):
+		var player := group_players[index] as AudioStreamPlayer3D
+		if not is_instance_valid(player) or not player.playing:
+			group_players.remove_at(index)
+			continue
+		if camera.global_position.distance_to(player.global_position) > player.max_distance + 2.0:
+			player.stop()
+			_positional_players.erase(player)
+			group_players.remove_at(index)
+			player.queue_free()
 
 func set_positional_loop(owner: Node3D, key: String, playing: bool, volume_db: float = -22.0, pitch_scale: float = 1.0, max_distance: float = 24.0) -> void:
 	if not is_instance_valid(owner):

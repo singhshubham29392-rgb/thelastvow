@@ -2,6 +2,7 @@ extends Node3D
 ## Distance-activated extension; terrain collision remains resident to prevent falls.
 const Route = preload("res://scripts/chapters/chapter_01/expanded_route.gd")
 const Clue = preload("res://scripts/interactables/forest_clue.gd")
+const StalkerScene = preload("res://scenes/enemies/ForestStalker.tscn")
 var chapter: Node3D
 var chunks: Array[Node3D] = []
 var _sample_timer := 0.0
@@ -49,7 +50,42 @@ func build(level: Node3D) -> void:
 	_add_sign(-1075.0, 4.0, "SURVEY MARKER\nKEY CACHE ->")
 	_add_sign(-1530.0, 4.0, "BLACKWOOD\nCASTLE ENTRANCE")
 	_register_horror_anchors()
+	_build_staged_chase_actors()
 	_update_chunks()
+
+func _build_staged_chase_actors() -> void:
+	# These are separate, authored pursuers already resident at their setpiece
+	# locations. Each stays dormant and hidden until Khushi enters its active
+	# radius; no live zombie is moved or recycled behind the player.
+	var setpieces := [
+		{"id": "cabin", "z": -275.0, "side": -1.0},
+		{"id": "checkpoint", "z": -600.0, "side": 1.0},
+		{"id": "crossroads", "z": -950.0, "side": -1.0},
+		{"id": "key_search", "z": -1260.0, "side": 1.0},
+		{"id": "deep_forest", "z": -1400.0, "side": -1.0},
+		{"id": "castle_approach", "z": -1560.0, "side": 1.0},
+	]
+	for index in setpieces.size():
+		var entry: Dictionary = setpieces[index]
+		var z := float(entry.z)
+		var center := Route.trail_x(z, Callable(chapter, "_road_center_x"))
+		var x := center + float(entry.side) * 8.0
+		var stalker := StalkerScene.instantiate() as ForestStalker
+		stalker.name = "ForestPursuer_%02d_%s" % [index + 1, str(entry.id)]
+		stalker.position = Vector3(x, chapter._terrain_height(x, z) + 0.04, z)
+		# The key-search pursuer opens with attack 01 and the final castle pursuer
+		# opens with attack 02, so the full story route exercises both clips.
+		stalker.configure_encounter_number(1 if index == 5 else 0)
+		stalker.configure(chapter.player, [
+			Vector3(center + float(entry.side) * 5.0, chapter._terrain_height(center + float(entry.side) * 5.0, z + 6.0) + 0.04, z + 6.0),
+			Vector3(center, chapter._terrain_height(center, z) + 0.04, z),
+			Vector3(Route.trail_x(z - 12.0, Callable(chapter, "_road_center_x")), chapter._terrain_height(Route.trail_x(z - 12.0, Callable(chapter, "_road_center_x")), z - 12.0) + 0.04, z - 12.0),
+		])
+		add_child(stalker)
+		var gate := chapter.get_node_or_null("CastleEntrance/BlackwoodCastleEntrance") as CastleEntranceGate
+		if gate != null and not gate.gate_opened.is_connected(stalker.escape_for_chapter_transition):
+			gate.gate_opened.connect(stalker.escape_for_chapter_transition)
+	print("CHAPTER_01_STAGED_CHASERS count=%d positions=%s" % [setpieces.size(), str(setpieces.map(func(e: Dictionary): return e.id + "@" + str(e.z)))])
 
 func _extract_trees() -> void:
 	# Extract copies of all seven already imported lightweight tree variants.
@@ -457,8 +493,10 @@ func _add_sign(z: float, offset: float, text: String) -> void:
 	sign_root.position = Vector3(x, chapter._terrain_height(x, z), z)
 	add_child(sign_root)
 	var material := load("res://materials/blackwood_gate_stone.tres") as Material
-	_box(sign_root, Vector3(0, 1.1, 0), Vector3(0.12, 2.2, 0.12), material)
-	_box(sign_root, Vector3(0, 1.6, 0), Vector3(2.5, 0.9, 0.12), material)
+	# Trail signage is decorative guidance; give it no physics body so its posts
+	# cannot become invisible blockers at the crossroads or along the road.
+	_add_sign_mesh(sign_root, Vector3(0, 1.1, 0), Vector3(0.12, 2.2, 0.12), material)
+	_add_sign_mesh(sign_root, Vector3(0, 1.6, 0), Vector3(2.5, 0.9, 0.12), material)
 	var label := Label3D.new()
 	label.text = text
 	label.font_size = 40
@@ -467,6 +505,16 @@ func _add_sign(z: float, offset: float, text: String) -> void:
 	label.modulate = Color(0.9, 0.82, 0.55)
 	label.visibility_range_end = 32.0
 	sign_root.add_child(label)
+
+func _add_sign_mesh(parent: Node3D, position: Vector3, size: Vector3, material: Material) -> void:
+	var visual := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	visual.mesh = box
+	visual.position = position
+	visual.material_override = material
+	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(visual)
 
 func _add_clue(flag: String, title: String, dialogue: String, z: float, offset: float) -> void:
 	var clue := Clue.new()
@@ -499,6 +547,14 @@ func _process(delta: float) -> void:
 func _update_chunks() -> void:
 	active_chunks = 0
 	var range_m := 160.0 if SettingsManager.get_graphics_preset() == &"high" else 115.0
+	var enemy_range := 145.0 if SettingsManager.get_graphics_preset() == &"high" else 105.0
+	for child in get_children():
+		if child is ForestStalker and child.name.begins_with("ForestPursuer_"):
+			var pursuer := child as ForestStalker
+			var near_player := pursuer.global_position.distance_to(chapter.player.global_position) <= enemy_range
+			near_player = near_player or pursuer.is_in_active_pursuit()
+			pursuer.process_mode = Node.PROCESS_MODE_INHERIT
+			pursuer.set_far_simulation_enabled(near_player)
 	for chunk in chunks:
 		var active := absf(chapter.player.global_position.z - chunk.position.z) < range_m
 		chunk.visible = active
