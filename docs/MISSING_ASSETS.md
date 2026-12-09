@@ -73,7 +73,7 @@ The original project asset tree remains intact. Unity `Library/` cache data rema
 - All ten user-added `res://assets/animations/*.fbx` imported successfully and share a 72-bone Mixamo skeleton. Their clips are present in `res://resources/enemies/zombie_animation_library.tres`; the original source pack's creator/license attribution was not supplied or verified. Confirm distribution rights before public release.
 - No dedicated monster attack, pain, death, breathing, scream, or jumpscare sound was identified in the existing registry. The stalker uses the registered `monster_growl` sparingly and does not fabricate creature audio.
 - The imported zombie character contains 14,934 triangles and one material/texture. It is usable in desktop and Mobile renderer captures, but Android device memory/frame-time testing has not been performed.
-- Its navigation surface is generated as a coarse 28 × 28 terrain grid; tree/rock avoidance uses simple physics steering rather than an obstacle-carved navigation bake. Inspect pathing around dense trunks and off-road dead ends during phone/desktop play.
+- Its navigation surface is generated as a coarse 28 Ã— 28 terrain grid; tree/rock avoidance uses simple physics steering rather than an obstacle-carved navigation bake. Inspect pathing around dense trunks and off-road dead ends during phone/desktop play.
 - Physical Android install, both Android landscape orientations during monster encounters, and on-device frame pacing remain unverified.
 
 ### Phase 07 horror audio addendum update (2026-12-09)

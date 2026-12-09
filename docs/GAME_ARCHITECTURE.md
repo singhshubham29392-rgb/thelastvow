@@ -46,7 +46,7 @@ The Blackwood entrance uses the extracted Driveway Gate Old model `assets/gate_f
 
 ### Startup implementation and validation note (2026-12-09)
 
-`F5 → SplashScreen → MainMenu`; Start uses the threaded loader to open `IntroCinematic`; completion/skip enters the existing Chapter 1 scene and sets the wake intro flag. Continue validates a supported save and loads the saved chapter checkpoint without replaying the cinematic. Direct project launch, chapter runtime regression, player/gate regressions and full intro-to-Chapter-1 headless progression were exercised. Menu rendering was captured in D3D12; GUI button operation and persistence writes were not automated in the restricted host.
+`F5 â†’ SplashScreen â†’ MainMenu`; Start uses the threaded loader to open `IntroCinematic`; completion/skip enters the existing Chapter 1 scene and sets the wake intro flag. Continue validates a supported save and loads the saved chapter checkpoint without replaying the cinematic. Direct project launch, chapter runtime regression, player/gate regressions and full intro-to-Chapter-1 headless progression were exercised. Menu rendering was captured in D3D12; GUI button operation and persistence writes were not automated in the restricted host.
 
 The intro is a staged runtime scene using existing castle, static bride, table/chair set, key and car. It is not a finished cinematic art set: the scene has no Hariom model, parcel or recorder asset, no scream/crash-specific supplied sound, and no full forest road for the drive. The official subtitle strings are configured in the timeline but have not been acoustically synchronized to the MP3s. See `MISSING_ASSETS.md` and `DEVELOPMENT_PROGRESS.md` for acceptance limitations.
 
@@ -60,9 +60,9 @@ SettingsManager additionally persists display FPS cap, 3D render scale, mouse/to
 
 `MobileTouchControls` tracks joystick movement, right-side camera look and action buttons by independent touch ID. Its layout-edit mode lets players drag each icon; normalized positions persist in `SettingsManager.touch_layout_positions` and scale to different screen sizes. The editor is available from the in-game pause menu and dragging controls does not trigger gameplay actions. Windows can preview the HUD through the development setting.
 
-`export_presets.cfg` defines the ARM64 Android test build and its curated resource list for startup, the intro and Chapters 1“2, including runtime-loaded scripts and assets. Android uses `assets/mobile/Hohenzollern_Castle_mobile_lod.glb`; desktop keeps using the original `.blend`. The generated mobile LOD is 55,275 triangles with a 2K texture. Original source assets remain unchanged. The sideload APK is debug-signed and is not a store release.
+`export_presets.cfg` defines the ARM64 Android test build and its curated resource list for startup, the intro and Chapters 1â€œ2, including runtime-loaded scripts and assets. Android uses `assets/mobile/Hohenzollern_Castle_mobile_lod.glb`; desktop keeps using the original `.blend`. The generated mobile LOD is 55,275 triangles with a 2K texture. Original source assets remain unchanged. The sideload APK is debug-signed and is not a store release.
 
-Android orientation uses Godot's sensor-landscape mode, which supports either landscape rotation. The export package app category is set to Game. The boot flow remains Splash → Main Menu → Start → Intro → Chapter 1; the intro uses the same viewport and subtitle scaling on the landscape phone layout.
+Android orientation uses Godot's sensor-landscape mode, which supports either landscape rotation. The export package app category is set to Game. The boot flow remains Splash â†’ Main Menu â†’ Start â†’ Intro â†’ Chapter 1; the intro uses the same viewport and subtitle scaling on the landscape phone layout.
 
 ## Chapter 1 horror event architecture (2026-12-09)
 
@@ -80,7 +80,7 @@ On a fresh mobile install, SettingsManager starts at Low graphics, 30 FPS and 0.
 
 ## Phase 07 active enemy architecture (2026-12-09)
 
-Chapter 1 owns one `ForestStalker` instance and the terrain navigation resource it needs. The enemy uses a CharacterBody3D capsule, NavigationAgent3D over 784 manually connected terrain cells, physics-ray local steering, and one imported Zombie Idle rig. Ten validated FBX clips are compiled into `resources/enemies/zombie_animation_library.tres`; the animation scenes' duplicate meshes are never loaded at runtime. The runtime dependency graph is `chapter_01_level → ForestStalker → player + managers`; there is no new singleton and no AI-to-level cyclic reference.
+Chapter 1 owns one `ForestStalker` instance and the terrain navigation resource it needs. The enemy uses a CharacterBody3D capsule, NavigationAgent3D over 784 manually connected terrain cells, physics-ray local steering, and one imported Zombie Idle rig. Ten validated FBX clips are compiled into `resources/enemies/zombie_animation_library.tres`; the animation scenes' duplicate meshes are never loaded at runtime. The runtime dependency graph is `chapter_01_level â†’ ForestStalker â†’ player + managers`; there is no new singleton and no AI-to-level cyclic reference.
 
 Player controller emits rate-limited footstep noise and exposes existing sprint/crouch/flashlight state. ForestStalker consumes those and camera/line-of-sight checks, uses the shared HorrorDirector fear/heartbeat hook and AudioManager positional SFX, and applies damage through `FirstPersonPlayer.take_damage`. The medical kit remains on its existing inventory path. Lethal damage displays a retry button; the stalker retreats on death and on the castle gate's existing `gate_opened` signal. Crouching is the hiding mechanic: visual detection drops to 6.5 m and a chase breaks into search after 1.35 s of crouched, out-of-sight separation. Its hit timing and state transitions are covered by `tests/phase07_enemy_integration_test.tscn`, the Chapter 1 runtime test and `tests/module1_monster_behavior_test.tscn`.
 

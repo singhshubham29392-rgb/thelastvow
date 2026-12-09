@@ -1,15 +1,15 @@
 extends Node
-## Module 1 distribution/content guard: the unverified emergency recording must
-## never reach a public build, the quarantine radio must still resolve in the
-## development project, and the Chapter 1 ending song must stay out of gameplay.
+## Module 1 distribution/content guard: include the user-requested radio voice
+## in test exports, keep its source/rights warning documented, and keep the
+## Chapter 1 ending song out of gameplay.
 
 var _failures := 0
 
 func _ready() -> void:
 	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
 	_check(not cfg.is_empty(), "export preset is readable")
-	_check(not cfg.contains("res://audio/emergency_audio.mp3"), "Android export list excludes the unverified emergency recording")
-	_check(cfg.contains("exclude_filter=\"audio/emergency_audio.mp3\""), "Android export filter also blocks the emergency recording")
+	_check(cfg.contains("res://audio/emergency_audio.mp3"), "Android and Windows export lists include the requested emergency radio voice")
+	_check(not cfg.contains("exclude_filter=\"audio/emergency_audio.mp3\""), "curated export filters do not exclude the requested radio voice")
 	var stream := AudioManager.get_audio_stream("emergency_audio")
 	_check(stream != null, "development project still resolves the requested radio recording")
 

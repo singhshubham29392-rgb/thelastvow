@@ -17,7 +17,7 @@ F5 launches `scenes/ui/SplashScreen.tscn`; `scenes/player/PlayerTest.tscn` remai
 
 ## Startup experience milestone (2026-12-09)
 
-- [x] Splash → menu startup replaces direct Chapter 1 launch for F5; Chapter 1 remains available with F6.
+- [x] Splash â†’ menu startup replaces direct Chapter 1 launch for F5; Chapter 1 remains available with F6.
 - [x] Functional main menu panels for new game, continue, chapter select, settings, credits and exit.
 - [x] Threaded loading screen with engine progress.
 - [x] Data-driven cinematic voice cue timeline, chapter title and existing Chapter 1 wake transition.
@@ -38,7 +38,7 @@ F5 starts at `scenes/ui/SplashScreen.tscn`. Existing forests, gate, player and m
 - [ ] Source appropriately licensed Hariom, parcel/recorder, wedding detail and crash/forest-drive assets; build the intro set without exposing the monster or Victor's story.
 - [ ] Optimize the 461k-triangle castle for mobile/menu use and profile the startup path on Android hardware.
 
-Latest captured frames are in `tests/startup_*.png` and `tests/intro_*.png`. They are 1152Ã—648 D3D12 desktop images, not Android results. The wedding and drive sequences remain visually incomplete pending the assets above.
+Latest captured frames are in `tests/startup_*.png` and `tests/intro_*.png`. They are 1152Ãƒâ€”648 D3D12 desktop images, not Android results. The wedding and drive sequences remain visually incomplete pending the assets above.
 
 
 ## Android test build status (2026-12-09)
@@ -66,7 +66,7 @@ Desktop sample results and their limits are recorded in `FOREST_HORROR_EVENT_MAP
 
 ## Android usability follow-up (2026-12-09)
 
-## Phase 07 — Active monster in Chapter 1 (2026-12-09)
+## Phase 07 â€” Active monster in Chapter 1 (2026-12-09)
 
 - [x] Import/audit all ten `assets/animations` FBXs and verify the common skeleton and animation track paths.
 - [x] Compile all ten clips into one AnimationLibrary and use one zombie rig in a reusable Chapter 1 enemy scene.
@@ -91,13 +91,13 @@ Desktop sample results and their limits are recorded in `FOREST_HORROR_EVENT_MAP
 
 See `HORROR_AUDIO_MAP.md` for source/credit records, cue mapping, test results and missing audio requirements.
 
-## Phase 07.3 — Extreme Horror implementation follow-up (2026-12-09)
+## Phase 07.3 â€” Extreme Horror implementation follow-up (2026-12-09)
 
 - [x] Keep saved intensity preferences and set Extreme/`high` as the fresh-install default; explicit reset also uses that development-test default.
 - [x] Add five saved main-road encounter opportunities that hand off crossing, ambush and chase actions to the existing animated stalker.
 - [x] Integrate the requested emergency radio voice, existing FM static, subtitle, radio-style bus filtering, ambience suppression, one-time save flag and delayed roar.
 - [x] Re-run radio integration, enemy animation/attack, full Chapter 1, player and Android multitouch headless regressions.
-- [ ] Measure three complete playthrough routes and confirm the 15-minute / 38“50-event Extreme target with human play.
+- [ ] Measure three complete playthrough routes and confirm the 15-minute / 38â€œ50-event Extreme target with human play.
 - [x] Export the distinct Phase 07.3 APK and inspect signature/package/category/orientation metadata.
 - [ ] Install and test it on a physical phone.
 - [ ] Capture and inspect new encounter gameplay video/screenshots.

@@ -1,4 +1,4 @@
-# Phase 07 — Horror Audio Map
+# Phase 07 â€” Horror Audio Map
 
 Updated 2026-12-09. All audio remains under the existing `AudioManager`; no duplicate manager or bus was introduced.
 

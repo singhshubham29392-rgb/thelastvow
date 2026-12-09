@@ -1,7 +1,7 @@
 extends Node
 
 const CHAPTER_SCENE := preload("res://scenes/chapters/chapter_01/chapter_01.tscn")
-const CAPTURE_DIR := "res://tests/phase07_screenshots"
+const CAPTURE_DIR := "res://tests/phase07_3_screenshots"
 
 func _ready() -> void:
 	call_deferred("_capture_sequence")

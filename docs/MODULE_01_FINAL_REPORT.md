@@ -1,7 +1,7 @@
-# Module 1 Final Report — THE LAST VOW, Chapter 1
+# Module 1 Final Report â€” THE LAST VOW, Chapter 1
 
 Date: 2026-12-09
-Scope: Chapter 1 — The Forgotten Road, plus the systems required by the Module 1 brief.
+Scope: Chapter 1 â€” The Forgotten Road, plus the systems required by the Module 1 brief.
 Engine: Godot 4.7.2 stable (`Godot_v4.7.2-stable_win64.exe`).
 
 This report records only results that were actually produced on this machine. Items that need a human, a physical Android device or a signing secret are listed as **not verified**, not as passed.
@@ -21,7 +21,7 @@ This report records only results that were actually produced on this machine. It
 
 ### Stalker escalation and hiding
 
-- `scripts/enemies/forest_stalker.gd` adds a throttled hunt timer (42“68 s at Standard) that commits to a real chase instead of only trailing the player. Intensity scales speed (0.88/1.0/1.12), detection and damage.
+- `scripts/enemies/forest_stalker.gd` adds a throttled hunt timer (42â€œ68 s at Standard) that commits to a real chase instead of only trailing the player. Intensity scales speed (0.88/1.0/1.12), detection and damage.
 - Crouching is now a real escape mechanic: visual detection falls from 15 m standing to 6.5 m crouched (23 m sprinting).
 - During a chase, 1.35 s of crouched, out-of-line-of-sight separation beyond 5 m breaks the lock: the stalker routes to the last seen point and enters search.
 - Existing flashlight stun and gate-threshold retreat remain available, giving three escapes: hide, blind, cross.
@@ -49,9 +49,9 @@ The monster behavior test proves, in the running chapter:
 
 - the ambient watcher loads the ten-clip library, plays `phase07/walk`, visibly moves and despawns;
 - standing detection is 15 m, crouch detection is 6.5 m;
-- a brief break in line of sight does not end a chase, but crouched separation does (chase → search);
+- a brief break in line of sight does not end a chase, but crouched separation does (chase â†’ search);
 - the live stalker navigates (moved 0.59 m in the test window), the AnimationTree drives a locomotion clip and the skeleton pose advances frame by frame;
-- an attack lands real damage: 100 → 82 health;
+- an attack lands real damage: 100 â†’ 82 health;
 - a scripted road beat hands a crossing to the existing actor without creating another monster, keeps its collision active and plays `run`.
 
 The existing enemy test additionally proves synced attack hit frames, medical-kit healing, death screen plus retry UI and enemy disengagement on death.
@@ -61,7 +61,7 @@ The existing enemy test additionally proves synced attack hit frames, medical-ki
 `chapter_01_runtime_validation` reports:
 
 - 58 live horror anchors across the sampled 250 m forest;
-- a 28 Ã— 28 navigation grid with 6 patrol nodes and the active stalker initialized;
+- a 28 Ãƒâ€” 28 navigation grid with 6 patrol nodes and the active stalker initialized;
 - terrain/player grounding, wreck pickup order, key-gated entrance, collision barriers and instanced vegetation;
 - 172/172, 210/210 and similar tree-collision batches, 89,666 visible grass instances, 36 fallen branches.
 
@@ -81,8 +81,8 @@ The existing enemy test additionally proves synced attack hit frames, medical-ki
 ### Windows Desktop (release)
 
 - Preset added to `export_presets.cfg` (`Windows Desktop`, x86_64, curated resource list).
-- `builds/windows/TheLastVow_Module01.exe` — 104.1 MB
-- `builds/windows/TheLastVow_Module01.pck` — 364.4 MB
+- `builds/windows/TheLastVow_Module01.exe` â€” 104.1 MB
+- `builds/windows/TheLastVow_Module01.pck` â€” 364.4 MB
 - SHA-256:
   - EXE `110B8B09FF2571D452FBD704E15E7DF24076BC7671615297AA0B458773E1F91A`
   - PCK `4997E06480AEB796B875BFC724B5A0C60B2950D53ECB90FE1B132B510DCF54B9`
@@ -91,12 +91,12 @@ The existing enemy test additionally proves synced attack hit frames, medical-ki
 
 ### Android (debug test build)
 
-- `builds/android/TheLastVow_Module01_debug.apk` — 391.2 MB
+- `builds/android/TheLastVow_Module01_debug.apk` â€” 391.2 MB
 - SHA-256 `141F78FA02D86231C598817A2748215E70F6F569568FDA3C6872BE1BCE982DC7`
 - `apksigner verify`: **v2 and v3 signatures valid**, one signer (Godot debug certificate).
 - APK entries and exported resource payloads were scanned for `emergency_audio`: **no filename match and no binary-string match**.
 
-### Android release build — blocked
+### Android release build â€” blocked
 
 A release export was attempted and reached `Signing release APK...`, then failed with:
 
