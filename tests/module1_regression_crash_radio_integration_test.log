@@ -1,0 +1,55 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 172/172
+CHAPTER_01_TREE_COLLISION_BATCH 137/137
+CHAPTER_01_TREE_COLLISION_BATCH 122/122
+CHAPTER_01_TREE_COLLISION_BATCH 112/112
+CHAPTER_01_TREE_COLLISION_BATCH 107/107
+CHAPTER_01_TREE_COLLISION_BATCH 97/97
+CHAPTER_01_TREE_COLLISION_BATCH 87/87
+CHAPTER_01_TREE_COLLISION_BATCH 1/1
+CHAPTER_01_TREE_COLLISION_BATCH 1/1
+CHAPTER_01_VISIBLE_FLOOR_GRASS instances=89666 cells=121 cell_size=24m source=grasspatch2_grass1_0 triangles_per_clump=236
+CHAPTER_01_TREE_COLLISION_BATCH 210/210
+CHAPTER_01_GREEN_TREE_VARIANT group=Bark_001_2669 height=13.0 instances=210 meshes=2 source=low_poly_tree_scene_free.glb
+CHAPTER_01_TREE_COLLISION_BATCH 210/210
+CHAPTER_01_GREEN_TREE_VARIANT group=Bark_2671 height=13.0 instances=210 meshes=2 source=low_poly_tree_scene_free.glb
+CHAPTER_01_FALLEN_BRANCHES_PLANTED 36/36
+Chapter 1 horror coverage registered: 58 anchors across the 250 m forest; road/terrain sampled from live level functions.
+Chapter 1 active stalker initialized on sampled forest terrain; coarse navigation grid: 28 ├ù 28, patrol nodes: 6.
+PASS: Chapter 1 mounts a usable crash radio beside the player/car
+PASS: original emergency recording resolves at its project resource path
+PASS: broadcast uses the imported recording's actual 32.55-second duration
+PASS: radio filter bus sends through existing SFX volume settings
+PASS: radio channel has high-pass and low-pass voice shaping
+PASS: automatic sequence plays the original broadcast after static
+PASS: voice originates at dashboard using distance attenuation
+PASS: radio event remains active for the full narration
+PASS: one-time story flag is set before playback
+PASS: requested radio subtitle follows the narration and honors subtitle accessibility setting
+CRASH_RADIO_SAVE_FLAGS: {"crash_radio_quarantine_warning":true}
+PASS: SaveManager checkpoint data preserves the radio event flag
+PASS: broadcast playback pauses with the game
+PASS: broadcast resumes with gameplay
+PASS: broadcast ends without looping
+PASS: synchronized radio subtitle clears at the end of the recording
+PASS: distant monster roar follows the radio interference and silence
+PASS: completed radio event does not arm for replay in the same playthrough
+CRASH_RADIO_INTEGRATION_PASS
+Godot_v4.7.2-stable_win64.exe : WARNING: 8 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+At line:7 char:3
++   & $godot --headless --path . "res://tests/$t.tscn" *>&1 | Out-File  ...
++   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (WARNING: 8 Obje...` for details).:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+   at: cleanup (core/object/object.cpp:2536)
+ERROR: 2 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)

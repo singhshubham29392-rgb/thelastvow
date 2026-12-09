@@ -1,0 +1,6 @@
+﻿phase07_enemy_integration_test exit=0 pass=15 fail=0 seconds=7
+crash_radio_integration_test exit=0 pass=17 fail=0 seconds=50
+player_system_runtime_test exit=0 pass=0 fail=0 seconds=1
+mobile_controls_runtime_test exit=0 pass=0 fail=0 seconds=1
+castle_entrance_gate_runtime_test exit=0 pass=0 fail=0 seconds=1
+chapter_01_runtime_validation exit=0 pass=0 fail=0 seconds=9

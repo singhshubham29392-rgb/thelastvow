@@ -1,0 +1,29 @@
+﻿Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 2/2
+CHAPTER_01_TREE_COLLISION_BATCH 172/172
+CHAPTER_01_TREE_COLLISION_BATCH 137/137
+CHAPTER_01_TREE_COLLISION_BATCH 122/122
+CHAPTER_01_TREE_COLLISION_BATCH 112/112
+CHAPTER_01_TREE_COLLISION_BATCH 107/107
+CHAPTER_01_TREE_COLLISION_BATCH 97/97
+CHAPTER_01_TREE_COLLISION_BATCH 87/87
+CHAPTER_01_TREE_COLLISION_BATCH 1/1
+CHAPTER_01_TREE_COLLISION_BATCH 1/1
+CHAPTER_01_VISIBLE_FLOOR_GRASS instances=89666 cells=121 cell_size=24m source=grasspatch2_grass1_0 triangles_per_clump=236
+CHAPTER_01_TREE_COLLISION_BATCH 210/210
+CHAPTER_01_GREEN_TREE_VARIANT group=Bark_001_2669 height=13.0 instances=210 meshes=2 source=low_poly_tree_scene_free.glb
+CHAPTER_01_TREE_COLLISION_BATCH 210/210
+CHAPTER_01_GREEN_TREE_VARIANT group=Bark_2671 height=13.0 instances=210 meshes=2 source=low_poly_tree_scene_free.glb
+CHAPTER_01_FALLEN_BRANCHES_PLANTED 36/36
+Chapter 1 horror coverage registered: 58 anchors across the 250 m forest; road/terrain sampled from live level functions.
+Chapter 1 active stalker initialized on sampled forest terrain; coarse navigation grid: 28 ├ù 28, patrol nodes: 6.
+HORROR_MONSTER_ASSET:{"animations":[],"mesh_nodes":55,"skeletons":1,"triangles":120666}
+FOREST_HORROR_ANCHOR_MAP:[{"id":"accident_wreck","region":"accident","x":50.83,"y":1.22,"z":97.0},{"id":"castle_key_discovery","region":"key_region","x":46.83,"y":1.07,"z":99.0},{"id":"castle_approach","region":"castle_approach","x":0.0,"y":0.68,"z":-103.0},{"id":"castle_entrance","region":"castle_entrance","x":0.0,"y":0.68,"z":-113.0},{"id":"road_00","region":"main_road","x":51.32,"y":0.33,"z":82.0},{"id":"road_01","region":"whisper_woods","x":39.41,"y":1.79,"z":68.0},{"id":"road_02","region":"shadow","x":30.75,"y":1.69,"z":54.0},{"id":"road_03","region":"main_road","x":-3.95,"y":-0.53,"z":40.0},{"id":"road_04","region":"whisper_woods","x":-43.3,"y":-1.06,"z":26.0},{"id":"road_05","region":"shadow","x":-61.15,"y":0.45,"z":12.0},{"id":"road_06","region":"main_road","x":-38.37,"y":-0.55,"z":-2.0},{"id":"road_07","region":"whisper_woods","x":-17.56,"y":-0.16,"z":-16.0},{"id":"road_08","region":"shadow","x":7.53,"y":1.34,"z":-30.0},{"id":"road_09","region":"main_road","x":36.82,"y":1.3,"z":-44.0},{"id":"road_10","region":"whisper_woods","x":63.52,"y":1.56,"z":-58.0},{"id":"road_11","region":"shadow","x":44.68,"y":1.16,"z":-72.0},{"id":"road_12","region":"main_road","x":7.22,"y":-1.14,"z":-86.0},{"id":"road_13","region":"whisper_woods","x":-4.85,"y":0.59,"z":-100.0},{"id":"road_detail_00","region":"main_road","x":41.7,"y":1.4,"z":78.0},{"id":"road_detail_01","region":"whisper_woods","x":47.56,"y":0.82,"z":69.2},{"id":"road_detail_02","region":"main_road","x":30.07,"y":1.92,"z":60.4},{"id":"road_detail_03","region":"main_road","x":31.34,"y":1.97,"z":51.6},{"id":"road_detail_04","region":"whisper_woods","x":0.04,"y":-0.48,"z":42.8},{"id":"road_detail_05","region":"main_road","x":-15.65,"y":0.76,"z":34.0},{"id":"road_detail_06","region":"main_road","x":-52.61,"y":-0.56,"z":25.2},{"id":"road_detail_07","region":"whisper_woods","x":-53.7,"y":-1.05,"z":16.4},{"id":"road_detail_08","region":"main_road","x":-61.66,"y":0.63,"z":7.6},{"id":"road_detail_09","region":"main_road","x":-35.68,"y":0.02,"z":-1.2},{"id":"road_detail_10","region":"whisper_woods","x":-31.17,"y":-0.57,"z":-10.0},{"id":"road_detail_11","region":"main_road","x":-6.12,"y":1.53,"z":-18.8},{"id":"road_detail_12","region":"main_road","x":-4.24,"y":1.4,"z":-27.6},{"id":"road_detail_13","region":"whisper_woods","x":25.44,"y":1.84,"z":-36.4},{"id":"road_detail_14","region":"main_road","x":35.55,"y":1.56,"z":-45.2},{"id":"road_detail_15","region":"main_road","x":64.24,"y":1.65,"z":-54.0},{"id":"road_detail_16","region":"whisper_woods","x":55.58,"y":2.92,"z":-62.8},{"id":"road_detail_17","region":"main_road","x":53.14,"y":3.04,"z":-71.6},{"id":"road_detail_18","region":"main_road","x":14.17,"y":-1.64,"z":-80.4},{"id":"road_detail_19","region":"whisper_woods","x":6.21,"y":-0.16,"z":-89.2},{"id":"road_detail_20","region":"main_road","x":-9.49,"y":1.47,"z":-98.0},{"id":"road_detail_21","region":"main_road","x":5.01,"y":0.48,"z":-106.8},{"id":"road_detail_22","region":"whisper_woods","x":-5.8,"y":0.53,"z":-115.6},{"id":"road_detail_23","region":"main_road","x":5.8,"y":-0.71,"z":-124.4},{"id":"side_path_00","region":"wrong_turn","x":30.06,"y":2.16,"z":72.0},{"id":"side_path_01","region":"dead_end","x":32.22,"y":2.22,"z":48.0},{"id":"side_path_02","region":"wrong_turn","x":-62.97,"y":1.06,"z":24.0},{"id":"side_path_03","region":"dead_end","x":-30.22,"y":0.23,"z":0.0},{"id":"side_path_04","region":"wrong_turn","x":-17.8,"y":-0.11,"z":-24.0},{"id":"side_path_05","region":"dead_end","x":61.3,"y":2.56,"z":-48.0},{"id":"side_path_06","region":"wrong_turn","x":32.78,"y":0.86,"z":-72.0},{"id":"side_path_07","region":"dead_end","x":9.73,"y":0.43,"z":-96.0},{"id":"deep_forest_00","region":"dead_end","x":-108.0,"y":1.52,"z":88.0},{"id":"deep_forest_01","region":"deep_forest","x":108.0,"y":-0.74,"z":62.0},{"id":"deep_forest_02","region":"hidden","x":-108.0,"y":1.68,"z":25.0},{"id":"deep_forest_03","region":"dead_end","x":108.0,"y":-0.12,"z":-8.0},{"id":"deep_forest_04","region":"deep_forest","x":-108.0,"y":2.59,"z":-38.0},{"id":"deep_forest_05","region":"hidden","x":108.0,"y":0.94,"z":-68.0},{"id":"deep_forest_06","region":"dead_end","x":-108.0,"y":0.77,"z":-98.0},{"id":"deep_forest_07","region":"deep_forest","x":108.0,"y":1.35,"z":-108.0}]
+CHAPTER_01_RUNTIME_PASS: F5 scene, terrain and player grounding, wreck pickups/objective order, key-gated entrance, collision barriers and instanced vegetation
