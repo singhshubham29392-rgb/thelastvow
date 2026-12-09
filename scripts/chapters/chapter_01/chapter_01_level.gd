@@ -6,6 +6,7 @@ const WORLD_HALF := 125.0
 const TERRAIN_CELLS := 100
 const PLAYER_SCENE := preload("res://scenes/player/Player.tscn")
 const CAR_SCENE := preload("res://scenes/environment/vehicles/Car_Free_01.tscn")
+const CRASH_RADIO_SCENE := preload("res://scenes/interactables/CrashRadio.tscn")
 const FLASHLIGHT_PICKUP := preload("res://scenes/interactables/FlashlightPickup.tscn")
 const KEY_PICKUP := preload("res://scenes/interactables/CastleKeyPickup.tscn")
 const MEDICAL_KIT_PICKUP := preload("res://scenes/interactables/MedicalKitPickup.tscn")
@@ -67,6 +68,7 @@ var _tree_collision_bodies: Dictionary = {}
 var _startup_cover_layer: CanvasLayer
 var _startup_cover: ColorRect
 var _startup_cover_label: Label
+var _crash_radio: CrashRadio
 
 func _enter_tree() -> void:
 	# A fresh boot/F6 test starts cleanly; menu-started and continued sessions
@@ -124,6 +126,7 @@ func _play_intro_wake_fade() -> void:
 	tween.tween_property(_startup_cover, "color:a", 0.0, 3.0)
 	tween.tween_callback(func():
 		player.set_gameplay_input_enabled(true)
+		_arm_crash_radio()
 		if is_instance_valid(_startup_cover_layer):
 			_startup_cover_layer.queue_free()
 		_startup_cover_layer = null
@@ -167,6 +170,7 @@ func _reveal_world_after_build() -> void:
 	tween.tween_property(_startup_cover, "color:a", 0.0, 0.85)
 	tween.tween_callback(func():
 		player.set_gameplay_input_enabled(true)
+		_arm_crash_radio()
 		if is_instance_valid(_startup_cover_layer):
 			_startup_cover_layer.queue_free()
 		_startup_cover_layer = null
@@ -487,6 +491,10 @@ func _add_colored_vertex(surface: SurfaceTool, point: Vector3, uv: Vector2, colo
 	surface.set_color(color)
 	surface.add_vertex(point)
 
+func _arm_crash_radio() -> void:
+	if is_instance_valid(_crash_radio):
+		_crash_radio.arm_automatic_broadcast()
+
 func _place_story_props() -> void:
 	var crash_z := 96.0
 	# Keep the wreck on the gravel shoulder so it frames the opening without
@@ -497,6 +505,9 @@ func _place_story_props() -> void:
 	car.name = "KhushiCrashSiteCar"
 	car.position = _car_position
 	car.rotation = _fit_car_to_ground(crash_x, crash_z, deg_to_rad(24.0), 4.25, 1.72)
+	_crash_radio = CRASH_RADIO_SCENE.instantiate() as CrashRadio
+	_crash_radio.configure(player)
+	car.add_child(_crash_radio)
 	generated.add_child(car)
 	var failing_light := OmniLight3D.new()
 	failing_light.name = "DamagedTailLightGlow"
@@ -1907,6 +1918,14 @@ func _setup_horror_director() -> void:
 		var category := "whisper_woods" if index % 3 == 1 else ("shadow" if index % 3 == 2 else "main_road")
 		var x := _road_center_x(z) + (1.6 if index % 2 == 0 else -1.6)
 		_add_horror_anchor(coverage, "road_%02d" % index, category, Vector3(x, _terrain_height(x, z) + 0.8, z), 8.0, 0.45)
+	# Add lightweight roadside encounter cells between the original anchors so the
+	# high-intensity director can find eligible locations without loading more art.
+	for index in range(24):
+		var z := 78.0 - float(index) * 8.8
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var x := _road_center_x(z) + side * 5.8
+		var category := "main_road" if index % 3 != 1 else "whisper_woods"
+		_add_horror_anchor(coverage, "road_detail_%02d" % index, category, Vector3(x, _terrain_height(x, z) + 0.8, z), 6.5, 0.38)
 	# Side-path and wrong-turn opportunities alternate sides rather than hugging one shoulder.
 	for index in range(8):
 		var z := 72.0 - float(index) * 24.0
@@ -1969,6 +1988,7 @@ func _setup_forest_stalker() -> void:
 	stalker.player_path = NodePath("../../Player")
 	stalker.configure(player, patrol)
 	generated.add_child(stalker)
+	HorrorDirector.register_active_stalker(stalker)
 	var gate := gate_anchor.get_node_or_null("BlackwoodCastleEntrance") as CastleEntranceGate
 	if gate != null and not gate.gate_opened.is_connected(stalker.escape_for_chapter_transition):
 		gate.gate_opened.connect(stalker.escape_for_chapter_transition)

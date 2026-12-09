@@ -58,6 +58,9 @@ var _registered_fatal_hit := false
 var _heard_noise_position := Vector3.ZERO
 var _heard_noise_intensity := 0.0
 var _last_growl_time := -100.0
+var _scripted_goal_active := false
+var _hunt_timer := 0.0
+var _hidden_chase_timer := 0.0
 
 func _ready() -> void:
 	add_to_group("chapter_01_active_enemy")
@@ -83,6 +86,7 @@ func _ready() -> void:
 	if patrol_points.is_empty():
 		patrol_points = [global_position + Vector3(7, 0, -10), global_position + Vector3(-8, 0, -24), global_position + Vector3(6, 0, -40)]
 	_set_animation(&"idle")
+	_hunt_timer = randf_range(42.0, 68.0)
 	visible = false
 	collision_layer = 0
 	collision_mask = 0
@@ -102,20 +106,31 @@ func _physics_process(delta: float) -> void:
 		return
 	if player.pause_menu.visible or get_tree().paused:
 		return
+	if HorrorDirector.is_story_broadcast_active():
+		velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
+		_update_positional_audio(false, global_position.distance_to(player.global_position))
+		return
 	_state_time += delta
 	_brain_timer -= delta
 	_path_timer -= delta
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_flashlight_stun_cooldown = maxf(0.0, _flashlight_stun_cooldown - delta)
+	_hunt_timer -= delta
 	_wake_timer += delta
 	var distance := global_position.distance_to(player.global_position)
 	if distance > active_distance:
 		velocity = Vector3.ZERO
-		_set_animation(&"idle")
 		_update_positional_audio(false, distance)
+		if ai_state not in [DORMANT_STATE, DEAD_STATE]:
+			visible = false
+			set_deferred("collision_layer", 0)
+			set_deferred("collision_mask", 0)
+			_set_state(DORMANT_STATE)
+			_wake_timer = 0.0
 		return
 	if ai_state == DORMANT_STATE:
-		if GameManager.has_item("flashlight") and _wake_timer >= 24.0:
+		if GameManager.has_item("flashlight") and _wake_timer >= 10.0:
 			visible = true
 			collision_layer = 1
 			collision_mask = 1
@@ -159,6 +174,7 @@ func _update_awareness(delta: float, distance: float) -> void:
 	var intensity := str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))
 	var aggression_scale := 0.72 if intensity == "low" else (1.16 if intensity == "high" else 1.0)
 	var hearing_radius := (24.0 if sprinting else (15.0 if not player.is_crouching else 8.0)) * aggression_scale
+	var visual_range := _visual_detection_range(sprinting) * aggression_scale
 	var flashlight_visible := _flashlight_points_at_monster(distance)
 	if los and in_front:
 		_visibility_time += delta
@@ -178,7 +194,7 @@ func _update_awareness(delta: float, distance: float) -> void:
 		return
 	if ai_state == CHASE_STATE or ai_state == ATTACK_STATE or ai_state == STUN_STATE:
 		return
-	var detected := (los and distance < (23.0 if sprinting else 15.0) * aggression_scale and (in_front or distance < 5.0)) or distance < hearing_radius and (sprinting or distance < 6.5)
+	var detected := (los and distance < visual_range and (in_front or distance < 3.0)) or distance < hearing_radius and (sprinting or distance < 6.5)
 	if detected:
 		_last_known_player_position = player.global_position
 		if ai_state == STALK_STATE and _visibility_time < 0.3:
@@ -189,8 +205,23 @@ func _update_awareness(delta: float, distance: float) -> void:
 			_set_state(STUN_STATE)
 
 func _process_stalk(delta: float, distance: float) -> void:
+	if _scripted_goal_active:
+		if _path_timer <= 0.0:
+			_path_timer = 0.35
+			agent.target_position = _current_goal
+		_move_on_navigation(chase_speed * _speed_scale(), delta)
+		_set_animation(&"run" if velocity.length() > 0.25 else &"idle")
+		_look_at_flat(global_position + velocity)
+		if global_position.distance_to(_current_goal) < 1.4 or _state_time > 5.0:
+			_scripted_goal_active = false
+			_set_state(RETREAT_STATE)
+		return
+	if _hunt_timer <= 0.0:
+		_consider_hunt(distance)
+		if ai_state != STALK_STATE:
+			return
 	if distance < 10.0:
-		_move_toward_position(_last_known_player_position - (player.global_position - global_position).normalized() * 15.0, stalk_speed, delta)
+		_move_toward_position(_last_known_player_position - (player.global_position - global_position).normalized() * 15.0, stalk_speed * _speed_scale(), delta)
 	else:
 		if _path_timer <= 0.0 or agent.is_navigation_finished():
 			_path_timer = 1.8
@@ -200,13 +231,78 @@ func _process_stalk(delta: float, distance: float) -> void:
 				_current_goal = patrol_points[_patrol_index % patrol_points.size()]
 				_patrol_index = (_patrol_index + 1) % patrol_points.size()
 			agent.target_position = _current_goal
-		_move_on_navigation(stalk_speed if distance < 25.0 else patrol_speed, delta)
-	if distance < 25.0 and _state_time > 7.0:
-		_set_animation(&"idle" if _has_line_of_sight() else &"walk")
-	elif velocity.length() > 0.25:
+		_move_on_navigation((stalk_speed if distance < 25.0 else patrol_speed) * _speed_scale(), delta)
+	if Vector2(velocity.x, velocity.z).length() > 0.25:
 		_set_animation(&"walk")
 	else:
 		_set_animation(&"idle")
+
+func _consider_hunt(distance: float) -> void:
+	## Periodic escalation: the stalker does not merely trail the player forever.
+	## When it is close enough it commits to a real chase, throttled by intensity.
+	var level := str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))
+	var engage_radius := 34.0
+	var cooldown_min := 85.0
+	var cooldown_max := 135.0
+	if level == "low":
+		engage_radius = 22.0
+		cooldown_min = 140.0
+		cooldown_max = 210.0
+	elif level == "high":
+		engage_radius = 50.0
+		cooldown_min = 55.0
+		cooldown_max = 90.0
+	if distance > engage_radius:
+		_hunt_timer = 12.0
+		return
+	_hunt_timer = randf_range(cooldown_min, cooldown_max)
+	_last_known_player_position = player.global_position
+	_set_state(ALERT_STATE)
+	AudioManager.play_positional_sfx("monster_growl", global_position + Vector3.UP, 40.0, -12.0, "monster")
+
+func _visual_detection_range(sprinting: bool) -> float:
+	## Crouching in cover is the Chapter 1 hiding mechanic: it cuts the stalker's
+	## visual range from 15 m to under 7 m, on top of the quieter footsteps.
+	if sprinting:
+		return 23.0
+	if is_instance_valid(player) and player.is_crouching:
+		return 6.5
+	return 15.0
+
+func _speed_scale() -> float:
+	var level := str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))
+	if level == "low":
+		return 0.88
+	if level == "high":
+		return 1.12
+	return 1.0
+
+func trigger_horror_encounter(action: String, encounter_position: Vector3) -> bool:
+	## Keeps scripted moving encounters on the one animated, collidable AI actor.
+	## This never teleports the actor; it routes from its actual current position.
+	if not is_instance_valid(player) or player.is_dead or ai_state == DEAD_STATE:
+		return false
+	if global_position.distance_to(player.global_position) > active_distance:
+		return false
+	visible = true
+	set_deferred("collision_layer", 1)
+	set_deferred("collision_mask", 1)
+	_wake_timer = maxf(_wake_timer, 10.0)
+	_last_known_player_position = player.global_position
+	_path_timer = 0.0
+	if action == "crossing":
+		_current_goal = encounter_position
+		_set_state(STALK_STATE)
+		_scripted_goal_active = true
+		_path_timer = 0.0
+		_set_animation(&"run")
+	elif action in ["ambush", "chase", "lunge"]:
+		_set_state(CHASE_STATE)
+		_set_animation(&"run")
+	else:
+		_set_state(ALERT_STATE)
+		_set_animation(&"turn_left" if _signed_player_angle() < 0.0 else &"turn_right")
+	return true
 
 func _process_alert(distance: float) -> void:
 	velocity.x = move_toward(velocity.x, 0.0, 8.0 * get_physics_process_delta_time())
@@ -217,7 +313,20 @@ func _process_alert(distance: float) -> void:
 		_set_state(CHASE_STATE)
 
 func _process_chase(delta: float, distance: float) -> void:
-	_last_known_player_position = player.global_position
+	var visible_now := _has_line_of_sight()
+	if visible_now:
+		_last_known_player_position = player.global_position
+	elif player.is_crouching and distance > 5.0:
+		# Hiding: crouching out of sight for a moment breaks the lock-on. The
+		# stalker commits to the last seen position and searches, giving the
+		# player a real escape route instead of an unavoidable chase.
+		_hidden_chase_timer += delta
+		if _hidden_chase_timer >= 1.35:
+			_hidden_chase_timer = 0.0
+			_set_state(SEARCH_STATE)
+			return
+	else:
+		_hidden_chase_timer = 0.0
 	if distance <= attack_range and _attack_cooldown <= 0.0:
 		_begin_attack()
 		return
@@ -226,8 +335,8 @@ func _process_chase(delta: float, distance: float) -> void:
 		return
 	if _path_timer <= 0.0:
 		_path_timer = 0.35
-		agent.target_position = player.global_position
-	_move_on_navigation(chase_speed, delta)
+		agent.target_position = player.global_position if visible_now else _last_known_player_position
+	_move_on_navigation(chase_speed * _speed_scale(), delta)
 	_set_animation(&"run" if velocity.length() > 0.25 else &"idle")
 	_look_at_flat(global_position + velocity)
 
@@ -238,7 +347,7 @@ func _process_search(delta: float, distance: float) -> void:
 	if _path_timer <= 0.0:
 		_path_timer = 1.2
 		agent.target_position = _last_known_player_position
-	_move_on_navigation(stalk_speed, delta)
+	_move_on_navigation(stalk_speed * _speed_scale(), delta)
 	_set_animation(&"walk" if velocity.length() > 0.2 else &"idle")
 	if distance < 12.0 and not _has_line_of_sight():
 		_set_animation(&"crawl")
@@ -251,7 +360,7 @@ func _process_retreat(delta: float) -> void:
 		var away := (global_position - player.global_position).normalized()
 		_current_goal = global_position + away * 12.0 + Vector3(0.0, 0.0, -5.0)
 		agent.target_position = _current_goal
-	_move_on_navigation(stalk_speed, delta)
+	_move_on_navigation(stalk_speed * _speed_scale(), delta)
 	_set_animation(&"crawl" if velocity.length() < 1.0 else &"run")
 	if _state_time > 5.0 or global_position.distance_to(player.global_position) > 36.0:
 		visible = false
@@ -341,6 +450,9 @@ func has_required_animation_clips() -> bool:
 			return false
 	return _animation_player != null and _playback != null
 
+func current_animation_name() -> StringName:
+	return _playback.get_current_node() if _playback != null else &""
+
 func _move_on_navigation(speed: float, delta: float) -> void:
 	if _path_timer <= 0.0:
 		return
@@ -399,9 +511,12 @@ func _flashlight_points_at_monster(distance: float) -> bool:
 func _set_state(next_state: StringName) -> void:
 	if ai_state == next_state:
 		return
+	if next_state != STALK_STATE:
+		_scripted_goal_active = false
 	var previous := ai_state
 	ai_state = next_state
 	_state_time = 0.0
+	_hidden_chase_timer = 0.0
 	state_changed.emit(previous, next_state)
 	if next_state == CHASE_STATE:
 		_last_known_player_position = player.global_position if is_instance_valid(player) else global_position

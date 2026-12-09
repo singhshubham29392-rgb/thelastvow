@@ -186,9 +186,9 @@ func _show_horror_settings() -> void:
 	heading.add_theme_font_size_override("font_size", 20)
 	_stack.add_child(heading)
 	var level := OptionButton.new()
-	for option in ["Low", "Standard", "High"]: level.add_item(option)
+	for option in ["Low", "Standard", "Extreme"]: level.add_item(option)
 	var names := ["low", "standard", "high"]
-	level.selected = maxi(0, names.find(str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))))
+	level.selected = maxi(0, names.find(str(SettingsManager.get_all_settings().get("horror_intensity", "high"))))
 	level.item_selected.connect(func(index: int): SettingsManager.set_preference("horror_intensity", names[index]))
 	_stack.add_child(level)
 	var volume_row := HBoxContainer.new()

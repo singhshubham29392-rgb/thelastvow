@@ -76,6 +76,24 @@ func _ready() -> void:
 		_horror_duck_effect = AudioEffectAmplify.new()
 		_horror_duck_effect.volume_db = 0.0
 		AudioServer.add_bus_effect(ambience_bus, _horror_duck_effect)
+	_ensure_radio_bus()
+
+func _ensure_radio_bus() -> void:
+	var bus_index := AudioServer.get_bus_index("Radio")
+	if bus_index < 0:
+		AudioServer.add_bus()
+		bus_index = AudioServer.get_bus_count() - 1
+		AudioServer.set_bus_name(bus_index, "Radio")
+	AudioServer.set_bus_send(bus_index, "SFX")
+	if AudioServer.get_bus_effect_count(bus_index) == 0:
+		var high_pass := AudioEffectHighPassFilter.new()
+		high_pass.cutoff_hz = 280.0
+		high_pass.resonance = 0.65
+		AudioServer.add_bus_effect(bus_index, high_pass)
+		var low_pass := AudioEffectLowPassFilter.new()
+		low_pass.cutoff_hz = 4100.0
+		low_pass.resonance = 0.7
+		AudioServer.add_bus_effect(bus_index, low_pass)
 
 func set_audio_paused(paused: bool) -> void:
 	_paused_by_game = paused
@@ -224,6 +242,34 @@ func play_sfx(key: String, bus: String = "SFX") -> void:
 	player.finished.connect(player.queue_free)
 	player.play()
 
+func get_audio_stream(key: String) -> AudioStream:
+	return _get_stream(key)
+
+func track_positional_player(player: AudioStreamPlayer3D, group_id: String = "gameplay") -> bool:
+	if not is_instance_valid(player):
+		return false
+	_prune_positional_players()
+	if group_id == "horror" and _group_player_count(group_id) >= 3:
+		return false
+	if _positional_players.size() >= MAX_POSITIONAL_SFX:
+		var oldest: AudioStreamPlayer3D = _positional_players.pop_front()
+		if is_instance_valid(oldest):
+			oldest.stop()
+			oldest.queue_free()
+	_positional_players.append(player)
+	if not _positional_groups.has(group_id):
+		_positional_groups[group_id] = []
+	(_positional_groups[group_id] as Array).append(player)
+	player.stream_paused = _paused_by_game
+	player.finished.connect(func() -> void:
+		_positional_players.erase(player)
+		if _positional_groups.has(group_id):
+			(_positional_groups[group_id] as Array).erase(player)
+		if is_instance_valid(player):
+			player.queue_free()
+	)
+	return true
+
 func play_positional_sfx(key: String, world_position: Vector3, max_distance: float = 24.0, volume_offset_db: float = 0.0, group_id: String = "gameplay") -> void:
 	var stream := _get_stream(key)
 	if stream == null:
@@ -344,6 +390,14 @@ func duck_ambience_for_horror(duration: float = 2.0, amount_db: float = -5.0) ->
 	_horror_duck_tween.tween_property(_horror_duck_effect, "volume_db", ducked_db, 0.18)
 	_horror_duck_tween.tween_interval(maxf(duration, 0.2))
 	_horror_duck_tween.tween_property(_horror_duck_effect, "volume_db", 0.0, 0.85)
+
+func restore_horror_ambience(fade_seconds: float = 2.5) -> void:
+	if _horror_duck_effect == null:
+		return
+	if _horror_duck_tween != null and _horror_duck_tween.is_running():
+		_horror_duck_tween.kill()
+	_horror_duck_tween = create_tween()
+	_horror_duck_tween.tween_property(_horror_duck_effect, "volume_db", 0.0, maxf(fade_seconds, 0.0))
 
 func _group_player_count(group_id: String) -> int:
 	var players: Array = _positional_groups.get(group_id, [])

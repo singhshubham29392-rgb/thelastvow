@@ -7,6 +7,10 @@ const RouteMonitorScript = preload("res://scripts/horror/forest_route_monitor.gd
 const JumpscareControllerScript = preload("res://scripts/horror/jumpscare_controller.gd")
 const HorrorEventScript = preload("res://scripts/horror/horror_event.gd")
 const HorrorZoneScene = preload("res://scenes/horror/HorrorZone.tscn")
+# The imported skeleton used by the active stalker. Ambient watchers reuse the
+# same rig so every appearance is a living, animated body instead of a statue.
+const APPARITION_RIG: PackedScene = preload("res://assets/animations/Zombie Idle.fbx")
+const APPARITION_ANIMATIONS: AnimationLibrary = preload("res://resources/enemies/zombie_animation_library.tres")
 
 signal event_started(event_id: String, category: String, kind: String)
 
@@ -40,17 +44,22 @@ var _strong_event_ready_at := 0.0
 var _active_figure: Node3D
 var _active_figure_model: Node
 var _active_figure_animation: AnimationPlayer
+var _active_figure_uses_rig := false
 var _figure_ground_offset := 0.0
 var _monster_scene: PackedScene
 var _pending_look: Dictionary = {}
 var _player_ready_at := 0.0
 var _app_paused_tree := false
 var _tree_was_paused_before_app := false
+var _story_broadcast_until := 0.0
+var _pending_key_event := false
 var _debug_layer: CanvasLayer
 var _debug_label: Label
 var _debug_markers: Array[MeshInstance3D] = []
 var _key_reveal_timer: Timer
 var _forced_cue_id := ""
+var _active_stalker: Node3D
+var _pending_route_encounters: Array[Dictionary] = []
 
 const CUE_POOLS := {
 	"accident": [
@@ -137,9 +146,9 @@ func configure_chapter(world: Node3D, player: Node3D, anchors: Array[Dictionary]
 	_objective_position = objective_position
 	_anchors = anchors.duplicate(true)
 	_route = RouteMonitorScript.new()
-	_event_timer = _rng.randf_range(34.0, 52.0)
-	_global_event_ready_at = Time.get_ticks_msec() / 1000.0 + _event_timer
-	_player_ready_at = Time.get_ticks_msec() / 1000.0 + 28.0
+	_event_timer = _rng.randf_range(12.0, 19.0)
+	_global_event_ready_at = Time.get_ticks_msec() / 1000.0 + _rng.randf_range(7.0, 12.0)
+	_player_ready_at = Time.get_ticks_msec() / 1000.0 + 8.0
 	_monster_scene = ResourceLoader.load("res://assets/monster+insects.fbx") as PackedScene
 	_create_spatial_zones()
 	if GameManager.has_item("castle_key") and not GameManager.horror_flags.has("chapter_01_castle_key_event"):
@@ -148,11 +157,18 @@ func configure_chapter(world: Node3D, player: Node3D, anchors: Array[Dictionary]
 		_route.sample(player.global_position, _road_x, 0.0, _get_objective_position())
 	if _debug_enabled(): _create_debug_overlay()
 
+func register_active_stalker(stalker: Node3D) -> void:
+	_active_stalker = stalker
+
+func is_story_broadcast_active() -> bool:
+	return Time.get_ticks_msec() / 1000.0 < _story_broadcast_until
+
 func clear_chapter() -> void:
 	if _restore_audio_at > 0.0:
 		_restore_forest_audio()
 	_world = null
 	_player = null
+	_active_stalker = null
 	if is_instance_valid(_active_figure):
 		_active_figure.queue_free()
 	_active_figure = null
@@ -167,11 +183,14 @@ func clear_chapter() -> void:
 	_region_visits.clear()
 	_previous_region = ""
 	_pending_look.clear()
+	_pending_route_encounters.clear()
 	if is_instance_valid(_key_reveal_timer):
 		_key_reveal_timer.stop()
 		_key_reveal_timer.queue_free()
 	_key_reveal_timer = null
 	_sample_timer = 0.0
+	_story_broadcast_until = 0.0
+	_pending_key_event = false
 	_silence_until = 0.0
 	_restore_audio_at = 0.0
 	_fear = FearControllerScript.new()
@@ -244,12 +263,55 @@ func _create_spatial_zones() -> void:
 func _on_zone_entered(body: Node3D, anchor: Dictionary) -> void:
 	if body != _player or Time.get_ticks_msec() / 1000.0 < _player_ready_at:
 		return
-	request_zone_event(str(anchor.get("id", "")), str(anchor.get("category", "woods")), anchor.get("position", body.global_position))
+	var event_id := str(anchor.get("id", ""))
+	var position: Vector3 = anchor.get("position", body.global_position)
+	if event_id in ["road_02", "road_04", "road_07", "road_10", "road_12"]:
+		_queue_scripted_route_encounter(event_id, position)
+	request_zone_event(event_id, str(anchor.get("category", "woods")), position)
+
+func _queue_scripted_route_encounter(event_id: String, position: Vector3) -> void:
+	var flag := "chapter_01_scripted_%s" % event_id
+	if GameManager.horror_flags.has(flag):
+		return
+	if is_story_broadcast_active():
+		_pending_route_encounters.append({"id": event_id, "position": position})
+		return
+	_play_scripted_route_encounter(event_id, position)
+
+func _process_pending_route_encounters() -> void:
+	if is_story_broadcast_active() or _pending_route_encounters.is_empty():
+		return
+	var pending := _pending_route_encounters.duplicate()
+	_pending_route_encounters.clear()
+	for encounter in pending:
+		if is_instance_valid(_player) and _player.global_position.distance_to(encounter.position) <= 52.0:
+			_play_scripted_route_encounter(str(encounter.id), encounter.position)
+
+func _play_scripted_route_encounter(event_id: String, encounter_position: Vector3) -> void:
+	if not is_instance_valid(_active_stalker) or not GameManager.has_item("flashlight"):
+		return
+	var flag := "chapter_01_scripted_%s" % event_id
+	if GameManager.horror_flags.has(flag):
+		return
+	var action := "ambush" if event_id == "road_02" else ("crossing" if event_id in ["road_04", "road_10"] else "chase")
+	if not bool(_active_stalker.call("trigger_horror_encounter", action, encounter_position)):
+		return
+	GameManager.horror_flags[flag] = true
+	SaveManager.save_game()
+	_fear.add_fear(0.22 if action == "ambush" else 0.18)
+	_update_heartbeat()
 
 func _tick(delta: float) -> void:
 	var context: Dictionary = _route.sample(_player.global_position, _road_x, delta, _get_objective_position())
 	_fear.update(delta, bool(context.offroad), bool(context.backtracking), bool(context.moving))
 	_update_heartbeat()
+	var now_seconds := Time.get_ticks_msec() / 1000.0
+	if now_seconds < _story_broadcast_until:
+		return
+	if _pending_key_event:
+		_pending_key_event = false
+		_trigger_castle_key_event()
+	_process_pending_route_encounters()
 	_backtrack_cooldown = maxf(0.0, _backtrack_cooldown - delta)
 	_offroad_cooldown = maxf(0.0, _offroad_cooldown - delta)
 	if bool(context.get("dead_end_return", false)) and _offroad_cooldown <= 0.0:
@@ -266,8 +328,8 @@ func _tick(delta: float) -> void:
 	_event_timer -= delta
 	if _event_timer <= 0.0:
 		_try_roaming_event()
-		_event_timer = _rng.randf_range(37.0, 69.0) + (20.0 if _rng.randf() < 0.22 else 0.0)
-		_global_event_ready_at = Time.get_ticks_msec() / 1000.0 + _rng.randf_range(24.0, 52.0)
+		_event_timer = _rng.randf_range(12.0, 22.0) + (8.0 if _rng.randf() < 0.2 else 0.0)
+		_global_event_ready_at = Time.get_ticks_msec() / 1000.0 + _rng.randf_range(10.0, 19.0)
 	if _restore_audio_at > 0.0 and Time.get_ticks_msec() / 1000.0 >= _restore_audio_at:
 		_restore_forest_audio()
 	_update_debug_overlay(context)
@@ -311,7 +373,7 @@ func _nearest_anchor(position: Vector3) -> Dictionary:
 	return best
 
 func _play_context_event(category: String, anchor: Dictionary) -> void:
-	if anchor.is_empty() or not is_instance_valid(_player):
+	if anchor.is_empty() or not is_instance_valid(_player) or Time.get_ticks_msec() / 1000.0 < _story_broadcast_until:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var region := _region_name(category)
@@ -326,7 +388,10 @@ func _play_context_event(category: String, anchor: Dictionary) -> void:
 		return
 	var horror_level := str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))
 	var accessibility_scale := 0.48 if horror_level == "low" else (1.18 if horror_level == "high" else 1.0)
-	var activation := 1.0 if not _forced_cue_id.is_empty() else float(cue.get("probability", 0.4)) * accessibility_scale
+	var authored_probability := float(cue.get("probability", 0.4))
+	if horror_level == "high":
+		authored_probability = maxf(authored_probability, 0.52 if bool(cue.get("strong", false)) else 0.68)
+	var activation := 1.0 if not _forced_cue_id.is_empty() else authored_probability * accessibility_scale
 	if _rng.randf() > clampf(activation, 0.05, 0.98):
 		_region_cooldowns[region] = now + _rng.randf_range(18.0, 30.0)
 		return
@@ -371,15 +436,15 @@ func _play_context_event(category: String, anchor: Dictionary) -> void:
 		if not key.is_empty():
 			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), float(cue.get("range", 44.0)), volume_offset, "horror")
 	if bool(cue.get("strong", false)):
-		_strong_event_ready_at = now + _rng.randf_range(90.0, 180.0)
-	var region_gap := _rng.randf_range(24.0, 54.0)
+		_strong_event_ready_at = now + _rng.randf_range(40.0, 75.0)
+	var region_gap := _rng.randf_range(11.0, 24.0)
 	_region_cooldowns[region] = now + region_gap
 	var anchor_id := str(anchor.get("id", category))
 	_anchor_cooldowns[anchor_id] = now + float(anchor.get("cooldown", 95.0))
 	_anchor_cooldowns[cue_id] = now + float(cue.get("cooldown", 100.0))
 	_last_event_id = cue_id
 	_last_event_time = now
-	_global_event_ready_at = now + (_rng.randf_range(55.0, 95.0) if bool(cue.get("strong", false)) else _rng.randf_range(24.0, 56.0))
+	_global_event_ready_at = now + (_rng.randf_range(28.0, 48.0) if bool(cue.get("strong", false)) else _rng.randf_range(10.0, 20.0))
 	_fear.add_fear(float(cue.get("fear", 0.08)))
 	_update_heartbeat()
 	var event_resource: ForestHorrorEvent = HorrorEventScript.new()
@@ -543,48 +608,97 @@ func _spawn_apparition(anchor_position: Vector3, style: String = "still") -> boo
 		break
 	if not found_point:
 		return false
+	if style in ["crossing", "close", "ambush"]:
+		if is_instance_valid(_active_stalker) and _active_stalker.has_method("trigger_horror_encounter"):
+			var action := "crossing" if style == "crossing" else "ambush"
+			return bool(_active_stalker.call("trigger_horror_encounter", action, spawn_point))
+		return false
 	if not is_instance_valid(_active_figure):
 		_active_figure = Node3D.new()
 		_active_figure.name = "UnidentifiedForestFigure"
-		_active_figure_model = _monster_scene.instantiate()
 		_world.add_child(_active_figure)
-		_active_figure.add_child(_active_figure_model)
-		var bounds := _measure_mesh_bounds(_active_figure_model, _active_figure)
-		if bounds.size.y <= 0.01 or not is_finite(bounds.size.y):
+		_active_figure_model = _create_figure_model(_active_figure)
+		if _active_figure_model == null:
 			_active_figure.queue_free()
 			_active_figure = null
-			_active_figure_model = null
 			return false
-		var model_height := 2.55
-		var scale_factor := model_height / bounds.size.y
-		_active_figure.scale = Vector3.ONE * scale_factor
-		_figure_ground_offset = -bounds.position.y * scale_factor
 		_apply_shadow_material(_active_figure_model)
 		_set_figure_mobile_rendering(_active_figure_model)
 		_active_figure_animation = _find_animation_player(_active_figure_model)
+		_active_figure_uses_rig = _active_figure_animation != null
+		if _active_figure_uses_rig and not _active_figure_animation.has_animation_library(&"phase07"):
+			_active_figure_animation.add_animation_library(&"phase07", APPARITION_ANIMATIONS)
 	_active_figure.global_position = spawn_point + Vector3.UP * _figure_ground_offset
 	_active_figure.visible = true
+	# The Mixamo body faces +Z while look_at aims -Z; the model root is pre-flipped.
 	_active_figure.look_at(Vector3(camera.global_position.x, spawn_point.y + 1.0, camera.global_position.z), Vector3.UP)
-	if is_instance_valid(_active_figure_animation):
-		var names := _active_figure_animation.get_animation_list()
-		var playable: Array[StringName] = []
-		for animation_name in names:
-			if animation_name != "RESET": playable.append(animation_name)
-		if not playable.is_empty():
-			var animation_name: StringName = playable[_rng.randi_range(0, playable.size() - 1)]
-			_active_figure_animation.play(animation_name)
-			_active_figure_animation.seek(0.0, true)
-	if style == "crossing":
+	var clip := &"walk"
+	if style in ["close", "jumpscare", "crossing"]:
+		clip = &"run"
+	elif _rng.randf() < 0.2:
+		clip = &"crawl"
+	_play_figure_animation(clip)
+	# Even a "watching" figure now visibly closes distance instead of standing frozen.
+	var toward_player := -direction
+	var move_target := spawn_point + toward_player * 2.6
+	var move_seconds := 2.6
+	if style in ["close", "jumpscare"]:
+		move_target = spawn_point + toward_player * 1.9
+		move_seconds = 0.5
+	elif style == "crossing":
 		var road_side := Vector3(_road_x.call(spawn_point.z - 1.0) - _road_x.call(spawn_point.z + 1.0), 0.0, 2.0).normalized()
-		var crossing_end := spawn_point + road_side * 5.5
-		_active_figure.create_tween().tween_property(_active_figure, "global_position", crossing_end, 0.9).set_trans(Tween.TRANS_SINE)
+		move_target = spawn_point + road_side * 5.5
+		move_seconds = 0.9
+	if move_target.distance_squared_to(spawn_point) > 0.01:
+		var figure_tween := _active_figure.create_tween()
+		figure_tween.tween_property(_active_figure, "global_position", move_target, move_seconds).set_trans(Tween.TRANS_SINE)
 	var active_figure := _active_figure
 	var active_anim := _active_figure_animation
-	get_tree().create_timer(2.3 if style == "crossing" else 3.0, false).timeout.connect(func():
+	var visible_seconds := 3.0
+	if style == "crossing":
+		visible_seconds = 2.3
+	elif style in ["close", "jumpscare"]:
+		visible_seconds = 1.0
+	get_tree().create_timer(visible_seconds, false).timeout.connect(func():
 		if is_instance_valid(active_figure): active_figure.visible = false
 		if is_instance_valid(active_anim): active_anim.pause()
 	)
 	return true
+
+func _create_figure_model(parent: Node3D) -> Node:
+	# Prefer the animated Mixamo rig; the static FBX is only a last-resort shape.
+	if APPARITION_RIG != null:
+		var rig := APPARITION_RIG.instantiate()
+		parent.add_child(rig)
+		rig.rotation.y = PI
+		_figure_ground_offset = 0.0
+		_active_figure_uses_rig = true
+		return rig
+	if _monster_scene != null:
+		var fallback := _monster_scene.instantiate()
+		parent.add_child(fallback)
+		var bounds := _measure_mesh_bounds(fallback, parent)
+		if bounds.size.y > 0.01 and is_finite(bounds.size.y):
+			var scale_factor := 2.55 / bounds.size.y
+			parent.scale = Vector3.ONE * scale_factor
+			_figure_ground_offset = -bounds.position.y * scale_factor
+		_active_figure_uses_rig = false
+		return fallback
+	return null
+
+func _play_figure_animation(clip: StringName) -> void:
+	if not is_instance_valid(_active_figure_animation):
+		return
+	var clip_name := "phase07/" + String(clip)
+	if _active_figure_uses_rig and _active_figure_animation.has_animation(clip_name):
+		_active_figure_animation.play(clip_name)
+		_active_figure_animation.seek(0.0, true)
+		return
+	for animation_name in _active_figure_animation.get_animation_list():
+		if animation_name != "RESET":
+			_active_figure_animation.play(animation_name)
+			_active_figure_animation.seek(0.0, true)
+			return
 
 func _is_spawn_volume_clear(position: Vector3) -> bool:
 	var shape := CapsuleShape3D.new()
@@ -738,10 +852,12 @@ func _reveal_with_lightning(position: Vector3, cue: Dictionary) -> void:
 	light_tween.tween_callback(reveal_light.queue_free)
 
 func request_zone_event(event_id: String, category: String, position: Vector3) -> void:
+	if Time.get_ticks_msec() / 1000.0 < _story_broadcast_until:
+		return
 	call_deferred("_handle_zone_event", event_id, category, position)
 
 func _handle_zone_event(event_id: String, category: String, position: Vector3) -> void:
-	if not is_instance_valid(_player) or not is_instance_valid(_world) or Time.get_ticks_msec() / 1000.0 < _player_ready_at:
+	if not is_instance_valid(_player) or not is_instance_valid(_world) or Time.get_ticks_msec() / 1000.0 < _player_ready_at or Time.get_ticks_msec() / 1000.0 < _story_broadcast_until:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	var visits := int(_region_visits.get(event_id, 0))
@@ -762,7 +878,28 @@ func _handle_zone_event(event_id: String, category: String, position: Vector3) -
 
 func _on_item_added(item_id: String, _amount: int) -> void:
 	if item_id == "castle_key" and is_instance_valid(_world) and GameManager.current_chapter == "chapter_01":
+		if Time.get_ticks_msec() / 1000.0 < _story_broadcast_until:
+			_pending_key_event = true
+			return
 		_trigger_castle_key_event()
+
+func begin_story_broadcast(duration_seconds: float) -> void:
+	_story_broadcast_until = Time.get_ticks_msec() / 1000.0 + maxf(duration_seconds, 0.0) + 5.5
+	_pending_look.clear()
+	AudioManager.stop_positional_group("horror")
+	AudioManager.duck_ambience_for_horror(duration_seconds + 4.0, -8.0)
+
+func finish_story_broadcast() -> void:
+	_story_broadcast_until = Time.get_ticks_msec() / 1000.0 + 3.8
+	AudioManager.restore_horror_ambience(3.0)
+
+func play_radio_aftermath(reference_position: Vector3) -> void:
+	if not is_instance_valid(_world) or not is_instance_valid(_player):
+		return
+	var roar_position := _position_for_direction("far", reference_position)
+	AudioManager.play_positional_sfx("monster_roar", roar_position, 58.0, -15.0, "horror")
+	_fear.add_fear(0.13)
+	_update_heartbeat()
 
 func _trigger_castle_key_event() -> void:
 	const FLAG := "chapter_01_castle_key_event"

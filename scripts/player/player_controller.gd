@@ -20,6 +20,7 @@ signal noise_emitted(position: Vector3, intensity: float)
 @onready var interaction_prompt: Label = $HUD/InteractionPrompt
 @onready var inventory_label: Label = $HUD/InventoryStatus
 @onready var objective_label: Label = $HUD/ObjectiveLabel
+@onready var subtitle_label: Label = $HUD/Subtitle
 @onready var health_bar: ProgressBar = $HUD/HealthBar
 @onready var stamina_bar: ProgressBar = $HUD/StaminaBar
 @onready var pause_menu: Control = $HUD/PauseMenu
@@ -44,6 +45,7 @@ var is_dead := false
 var _footsteps_playing := false
 var _noise_step_timer := 0.0
 var _death_overlay: CanvasLayer
+var _subtitle_generation := 0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -150,6 +152,26 @@ func take_damage(amount: float) -> void:
 func set_objective(text: String) -> void:
 	objective_label.text = text
 
+func show_subtitle(text: String, duration_seconds: float) -> void:
+	var settings := SettingsManager.get_all_settings()
+	if not bool(settings.get("subtitles", true)) or not is_instance_valid(subtitle_label):
+		return
+	_subtitle_generation += 1
+	var generation := _subtitle_generation
+	subtitle_label.text = text
+	subtitle_label.add_theme_font_size_override("font_size", int(settings.get("subtitle_size", 25)))
+	subtitle_label.visible = true
+	await get_tree().create_timer(maxf(duration_seconds, 0.1), false).timeout
+	if generation == _subtitle_generation and is_instance_valid(subtitle_label):
+		subtitle_label.visible = false
+
+func clear_subtitle(expected_text: String = "") -> void:
+	if not is_instance_valid(subtitle_label):
+		return
+	if expected_text.is_empty() or subtitle_label.text == expected_text:
+		_subtitle_generation += 1
+		subtitle_label.visible = false
+
 func acquire_flashlight() -> void:
 	has_flashlight = true
 	GameManager.add_item("flashlight")
@@ -209,6 +231,10 @@ func _pause_menu_setup() -> void:
 func _on_player_preference_changed(key: String, value: Variant) -> void:
 	if key == "touch_layout_edit_mode" and _mobile_controls:
 		_mobile_controls.set_controls_visible(bool(value) or not pause_menu.visible)
+	elif key == "subtitles" and not bool(value):
+		clear_subtitle()
+	elif key == "subtitle_size" and is_instance_valid(subtitle_label):
+		subtitle_label.add_theme_font_size_override("font_size", int(value))
 
 func _on_pause_toggled(paused: bool) -> void:
 	get_tree().paused = paused

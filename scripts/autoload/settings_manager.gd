@@ -33,7 +33,9 @@ var _settings := {
 	"subtitles": true,
 	"subtitle_size": 25,
 	"reduced_camera_shake": false,
-	"horror_intensity": "standard",
+	# New installations default to the developer's requested Extreme test mix.
+	# load_settings() retains every value already chosen by the player.
+	"horror_intensity": "high",
 	"jumpscare_volume": 0.75,
 	"reduced_flashing": false,
 	"horror_debug_mode": false,
