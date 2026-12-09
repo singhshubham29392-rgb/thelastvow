@@ -56,6 +56,7 @@ const CUE_POOLS := {
 	"accident": [
 		{"id":"accident_steps_behind", "kind":"sound", "audio":"forest_footsteps", "direction":"behind", "probability":0.42, "fear":0.08},
 		{"id":"accident_leaves_left", "kind":"sound", "audio":"leaves", "direction":"left", "probability":0.54, "fear":0.04},
+		{"id":"accident_horn", "kind":"car_horn", "audio":"car_horn", "direction":"near", "probability":0.1, "fear":0.12, "cooldown":220.0},
 		{"id":"accident_watcher", "kind":"apparition", "audio":"monster_growl", "direction":"ahead", "probability":0.18, "fear":0.16, "style":"still"},
 		{"id":"accident_owl_far", "kind":"sound", "audio":"owl", "direction":"far", "probability":0.42, "fear":0.03},
 	],
@@ -63,6 +64,7 @@ const CUE_POOLS := {
 		{"id":"steps_ahead_stop", "kind":"sound", "audio":"forest_footsteps", "direction":"ahead", "probability":0.36, "fear":0.07},
 		{"id":"leaves_behind_turn", "kind":"sound", "audio":"leaves", "direction":"behind", "probability":0.45, "fear":0.04},
 		{"id":"growl_opposite_roadside", "kind":"sound", "audio":"monster_growl", "direction":"opposite", "probability":0.19, "fear":0.14},
+		{"id":"roadside_branch_break", "kind":"sound", "audio":"branch_break", "direction":"opposite", "probability":0.16, "fear":0.1},
 		{"id":"owl_between_trees", "kind":"sound", "audio":"owl", "direction":"side", "probability":0.43, "fear":0.03},
 		{"id":"wolf_far_ahead", "kind":"sound", "audio":"wolf_howl", "direction":"far", "probability":0.3, "fear":0.06},
 		{"id":"road_figure_crossing", "kind":"crossing", "audio":"monster_growl", "direction":"ahead", "probability":0.13, "fear":0.18, "strong":true, "style":"crossing"},
@@ -73,6 +75,8 @@ const CUE_POOLS := {
 		{"id":"footsteps_between_trees", "kind":"sound", "audio":"forest_footsteps", "direction":"side", "probability":0.45, "fear":0.08},
 		{"id":"leaves_right_rustle", "kind":"sound", "audio":"leaves", "direction":"right", "probability":0.52, "fear":0.04},
 		{"id":"dark_figure_watching", "kind":"apparition", "audio":"monster_growl", "direction":"ahead", "probability":0.19, "fear":0.16, "style":"still"},
+		{"id":"woods_distant_cry", "kind":"sound", "audio":"distant_crying", "direction":"far", "probability":0.12, "fear":0.15, "range":52.0},
+		{"id":"woods_branch_snap", "kind":"sound", "audio":"branch_break", "direction":"behind", "probability":0.21, "fear":0.1},
 		{"id":"figure_vanishes_tree_line", "kind":"crossing", "audio":"forest_footsteps", "direction":"ahead", "probability":0.13, "fear":0.18, "style":"crossing"},
 		{"id":"flashlight_stutter", "kind":"flashlight", "audio":"leaves", "direction":"behind", "probability":0.14, "fear":0.13},
 		{"id":"deep_forest_growl", "kind":"sound", "audio":"monster_growl", "direction":"opposite", "probability":0.34, "fear":0.16},
@@ -80,6 +84,7 @@ const CUE_POOLS := {
 	],
 	"wrong_turn": [
 		{"id":"wrong_turn_steps_follow", "kind":"sound", "audio":"forest_footsteps", "direction":"behind", "probability":0.43, "fear":0.13},
+		{"id":"wrong_turn_whispers", "kind":"sound", "audio":"whispers_screams", "direction":"side", "probability":0.16, "fear":0.16, "range":36.0},
 		{"id":"wrong_turn_silhouette", "kind":"apparition", "audio":"monster_growl", "direction":"ahead", "probability":0.16, "fear":0.19, "style":"still", "strong":true},
 		{"id":"wrong_turn_flashlight_fade", "kind":"flashlight", "audio":"leaves", "direction":"side", "probability":0.18, "fear":0.15},
 		{"id":"wrong_turn_silence", "kind":"silence", "audio":"", "direction":"behind", "probability":0.28, "fear":0.09},
@@ -87,7 +92,8 @@ const CUE_POOLS := {
 	],
 	"dead_end": [
 		{"id":"dead_end_return_watcher", "kind":"apparition", "audio":"forest_footsteps", "direction":"ahead", "probability":0.24, "fear":0.2, "style":"still", "strong":true},
-		{"id":"dead_end_face_lunge", "kind":"jumpscare", "audio":"monster_growl", "direction":"ahead", "probability":0.08, "fear":0.25, "intensity":0.92, "style":"close", "strong":true},
+		{"id":"dead_end_face_lunge", "kind":"jumpscare", "audio":"jumpscare_stinger", "direction":"ahead", "probability":0.08, "fear":0.25, "intensity":0.92, "style":"close", "strong":true},
+		{"id":"dead_end_scream", "kind":"sound", "audio":"female_scream", "direction":"behind", "probability":0.08, "fear":0.21, "range":30.0},
 		{"id":"dead_end_steps_approach", "kind":"sound", "audio":"forest_footsteps", "direction":"behind", "probability":0.42, "fear":0.13},
 		{"id":"dead_end_growl_near", "kind":"sound", "audio":"monster_growl", "direction":"left", "probability":0.25, "fear":0.17},
 		{"id":"dead_end_quiet", "kind":"silence", "audio":"", "direction":"side", "probability":0.35, "fear":0.08},
@@ -96,6 +102,7 @@ const CUE_POOLS := {
 		{"id":"backtrack_steps_old_direction", "kind":"sound", "audio":"forest_footsteps", "direction":"behind", "probability":0.44, "fear":0.12},
 		{"id":"backtrack_car_growl", "kind":"sound", "audio":"monster_growl", "direction":"far", "probability":0.22, "fear":0.18},
 		{"id":"backtrack_shadow_return", "kind":"apparition", "audio":"leaves", "direction":"ahead", "probability":0.16, "fear":0.17, "style":"still"},
+		{"id":"backtrack_breathing", "kind":"sound", "audio":"breath_stinger", "direction":"behind", "probability":0.14, "fear":0.13},
 		{"id":"backtrack_owl", "kind":"sound", "audio":"owl", "direction":"side", "probability":0.4, "fear":0.04},
 	],
 	"castle_approach": [
@@ -109,6 +116,8 @@ const CUE_POOLS := {
 		{"id":"hidden_watcher_rock", "kind":"apparition", "audio":"monster_growl", "direction":"ahead", "probability":0.18, "fear":0.2, "style":"still", "strong":true},
 		{"id":"hidden_footsteps", "kind":"sound", "audio":"forest_footsteps", "direction":"behind", "probability":0.4, "fear":0.12},
 		{"id":"hidden_brush_rustle", "kind":"sound", "audio":"leaves", "direction":"right", "probability":0.5, "fear":0.04},
+		{"id":"hidden_radio_interference", "kind":"sound", "audio":"radio_static", "direction":"far", "probability":0.17, "fear":0.1, "range":34.0},
+		{"id":"hidden_demon_laugh", "kind":"sound", "audio":"demon_laugh", "direction":"far", "probability":0.08, "fear":0.18, "range":50.0},
 		{"id":"hidden_lightning_reveal", "kind":"lightning", "audio":"thunderstorm", "direction":"ahead", "probability":0.1, "fear":0.2, "strong":true, "style":"still"},
 	],
 }
@@ -169,6 +178,12 @@ func clear_chapter() -> void:
 	_route = RouteMonitorScript.new()
 	_jumpscare.clear()
 	AudioManager.set_looping_sfx("heartbeat", false)
+	AudioManager.stop_positional_group("horror")
+	AudioManager.stop_positional_group("monster")
+	AudioManager.stop_positional_loops()
+	AudioManager.stop_ambience(0.5)
+	AudioManager.stop_ambience_layer("wind", 0.5)
+	AudioManager.stop_ambience_layer("heavy_rain", 0.5)
 	if is_instance_valid(_debug_layer):
 		_debug_layer.queue_free()
 	_debug_layer = null
@@ -317,38 +332,44 @@ func _play_context_event(category: String, anchor: Dictionary) -> void:
 		return
 	var kind := str(cue.get("kind", "sound"))
 	var key := str(cue.get("audio", ""))
-	var volume_offset := -11.0
+	var volume_offset := -13.0
 	if bool(cue.get("strong", false)):
-		volume_offset = linear_to_db(maxf(0.05, float(SettingsManager.get_all_settings().get("jumpscare_volume", 0.75))))
+		volume_offset = clampf(-13.0 + linear_to_db(maxf(0.05, float(SettingsManager.get_all_settings().get("jumpscare_volume", 0.75)))), -28.0, -8.0)
 	var visible_to_player := _is_target_visible(point)
 	var visual_kind := kind in ["apparition", "crossing", "lightning", "jumpscare"]
-	if kind == "silence":
+	if kind == "car_horn":
+		AudioManager.play_positional_sfx(key, point + Vector3.UP * 0.5, 34.0, -13.0, "horror")
+		_pulse_wreck_light(point)
+	elif kind == "silence":
 		_begin_silence()
 		if not key.is_empty():
-			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), 40.0, volume_offset)
+			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), 40.0, volume_offset, "horror")
 	elif kind == "flashlight":
 		_disturb_flashlight()
 		if not key.is_empty():
-			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "behind")), point), 38.0, volume_offset)
+			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "behind")), point), 38.0, volume_offset, "horror")
 	elif kind == "lightning":
 		if visible_to_player and _is_facing(point):
 			_reveal_with_lightning(point, cue)
 		elif not key.is_empty():
-			AudioManager.play_positional_sfx(key, _position_for_direction("far", point), 64.0, volume_offset)
+			AudioManager.play_positional_sfx(key, _position_for_direction("far", point), 64.0, volume_offset, "horror")
 	elif kind in ["apparition", "crossing", "jumpscare"]:
 		if visible_to_player and _is_facing(point):
 			var spawned := _spawn_apparition(point, str(cue.get("style", "still")))
 			if not key.is_empty():
-				AudioManager.play_positional_sfx(key, point, 36.0, volume_offset)
+				if kind == "jumpscare":
+					AudioManager.play_horror_stinger(key, point, 36.0, -14.0)
+				else:
+					AudioManager.play_positional_sfx(key, point, 36.0, volume_offset, "horror")
 			if spawned and kind == "jumpscare" and _fear.intensity >= 0.4:
 				_jumpscare.play(get_tree(), point, "", float(cue.get("intensity", 0.75)))
 		elif visual_kind:
 			_pending_look = {"expires": now + 8.0, "point": point, "cue": cue.duplicate(true)}
-			if not key.is_empty():
-				AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "behind")), point), 38.0, volume_offset)
+			if not key.is_empty() and kind != "jumpscare":
+				AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "behind")), point), 38.0, volume_offset, "horror")
 	else:
 		if not key.is_empty():
-			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), float(cue.get("range", 44.0)), volume_offset)
+			AudioManager.play_positional_sfx(key, _position_for_direction(str(cue.get("direction", "side")), point), float(cue.get("range", 44.0)), volume_offset, "horror")
 	if bool(cue.get("strong", false)):
 		_strong_event_ready_at = now + _rng.randf_range(90.0, 180.0)
 	var region_gap := _rng.randf_range(24.0, 54.0)
@@ -486,6 +507,7 @@ func _process_pending_look() -> void:
 	var cue: Dictionary = _pending_look.get("cue", {})
 	var spawned := _spawn_apparition(point, str(cue.get("style", "still")))
 	if spawned and str(cue.get("kind", "")) == "jumpscare" and _fear.intensity > 0.42:
+		AudioManager.play_horror_stinger(str(cue.get("audio", "jumpscare_stinger")), point, 36.0, -14.0)
 		_jumpscare.play(get_tree(), point, "", float(cue.get("intensity", 0.8)))
 	_pending_look.clear()
 
@@ -675,6 +697,11 @@ func _update_heartbeat() -> void:
 	var pitch := lerpf(0.82, 1.18, inverse_lerp(0.25, 0.95, scaled_fear))
 	AudioManager.set_looping_sfx("heartbeat", true, volume_db, pitch)
 
+func report_monster_pressure(amount: float) -> void:
+	## Active Chapter 1 enemies contribute to the existing fear and heartbeat system.
+	_fear.add_fear(clampf(amount, 0.0, 0.35))
+	_update_heartbeat()
+
 func _disturb_flashlight() -> void:
 	if not is_instance_valid(_player) or not bool(_player.get("flashlight_on")):
 		return
@@ -691,10 +718,10 @@ func _disturb_flashlight() -> void:
 func _reveal_with_lightning(position: Vector3, cue: Dictionary) -> void:
 	if bool(SettingsManager.get_all_settings().get("reduced_flashing", false)):
 		var audio_key := str(cue.get("audio", "thunderstorm"))
-		if not audio_key.is_empty(): AudioManager.play_positional_sfx(audio_key, position, 64.0, -10.0)
+		if not audio_key.is_empty(): AudioManager.play_positional_sfx(audio_key, position, 64.0, -10.0, "horror")
 		return
 	if not _spawn_apparition(position, str(cue.get("style", "still"))):
-		AudioManager.play_positional_sfx("thunderstorm", position, 64.0, -9.0)
+		AudioManager.play_positional_sfx("thunderstorm", position, 64.0, -9.0, "horror")
 		return
 	var reveal_light := OmniLight3D.new()
 	reveal_light.name = "BriefStormReveal"
@@ -704,7 +731,7 @@ func _reveal_with_lightning(position: Vector3, cue: Dictionary) -> void:
 	reveal_light.shadow_enabled = false
 	_world.add_child(reveal_light)
 	reveal_light.global_position = position + Vector3.UP * 8.0
-	AudioManager.play_positional_sfx("thunderstorm", position, 64.0, -12.0)
+	AudioManager.play_positional_sfx("thunderstorm", position, 64.0, -12.0, "horror")
 	var light_tween := reveal_light.create_tween()
 	light_tween.tween_interval(0.22)
 	light_tween.tween_property(reveal_light, "light_energy", 0.0, 0.4)
@@ -760,14 +787,16 @@ func _on_key_reveal_timeout() -> void:
 	_key_reveal_timer = null
 	if not is_instance_valid(_world) or not is_instance_valid(_player) or get_tree().paused: return
 	var growl_position := _position_for_direction("far", _player.global_position)
-	AudioManager.play_positional_sfx("monster_growl", growl_position, 42.0, -8.0)
+	AudioManager.play_positional_sfx("monster_growl", growl_position, 42.0, -13.0, "horror")
 	var target := _player.global_position + (-_player.global_transform.basis.z * 12.0)
 	target.y = float(_terrain_y.call(target.x, target.z))
 	var horror_level := str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))
 	if _is_target_visible(target) and horror_level != "low":
 		var shown := _spawn_apparition(target, "still")
-		if shown and horror_level == "high" and not bool(SettingsManager.get_all_settings().get("reduced_flashing", false)):
-			_jumpscare.play(get_tree(), target, "", 0.72)
+		if shown:
+			AudioManager.play_horror_stinger("jumpscare_stinger", target, 34.0, -16.0)
+			if horror_level == "high" and not bool(SettingsManager.get_all_settings().get("reduced_flashing", false)):
+				_jumpscare.play(get_tree(), target, "", 0.72)
 
 func on_castle_gate_unlocked() -> void:
 	if not is_instance_valid(_world) or not is_instance_valid(_player): return
@@ -794,7 +823,34 @@ func on_castle_gate_opened() -> void:
 
 func _play_positional_sfx(key: String, direction: String, anchor: Vector3, volume_db: float, max_distance: float) -> void:
 	var position := _position_for_direction(direction, anchor)
-	AudioManager.play_positional_sfx(key, position, max_distance, volume_db)
+	AudioManager.play_positional_sfx(key, position, max_distance, volume_db, "horror")
+
+func _pulse_wreck_light(position: Vector3) -> void:
+	if not is_instance_valid(_world) or bool(SettingsManager.get_all_settings().get("reduced_flashing", false)):
+		return
+	var wreck := _world.find_child("KhushiCrashSiteCar", true, false) as Node3D
+	if wreck == null:
+		return
+	var existing_tail_light := _world.find_child("DamagedTailLightGlow", true, false) as OmniLight3D
+	if existing_tail_light != null:
+		var saved_energy := existing_tail_light.light_energy
+		var tail_tween := existing_tail_light.create_tween()
+		tail_tween.tween_property(existing_tail_light, "light_energy", maxf(saved_energy, 0.5), 0.15)
+		tail_tween.tween_interval(0.3)
+		tail_tween.tween_property(existing_tail_light, "light_energy", saved_energy, 0.55)
+	var light := OmniLight3D.new()
+	light.name = "WreckHornGlow"
+	light.light_color = Color(0.78, 0.31, 0.1)
+	light.light_energy = 0.0
+	light.omni_range = 6.0
+	light.shadow_enabled = false
+	_world.add_child(light)
+	light.global_position = position + Vector3.UP * 0.9
+	var tween := light.create_tween()
+	tween.tween_property(light, "light_energy", 0.62, 0.18)
+	tween.tween_interval(0.35)
+	tween.tween_property(light, "light_energy", 0.0, 0.7)
+	tween.tween_callback(light.queue_free)
 
 func _debug_enabled() -> bool:
 	return OS.has_feature("editor") and bool(SettingsManager.get_all_settings().get("horror_debug_mode", false))

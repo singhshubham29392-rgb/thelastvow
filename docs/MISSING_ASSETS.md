@@ -67,3 +67,24 @@ The original project asset tree remains intact. Unity `Library/` cache data rema
 - No separate face-only creature asset or animation-ready low-poly horror actor is present. The incompatible Unreal `FleshMutantMonster` package is not loaded by Godot. The Unity `Necromanser+unity` resources are also not treated as native Godot scenes.
 - No alternate road/trail meshes or hand-authored dead-end path geometry were found in the existing Chapter 1 level. Its forest ground is navigable within the existing boundary collision; horror anchors cover alternate forest pockets and edge-return situations without adding forced walls.
 - The Phase 06 encounter screenshots were captured and inspected on a Windows desktop using D3D12 Forward Mobile; see `tests/phase06_screenshots/`. These are not Android screenshots. No authorized Android device was connected, so physical install, touch behavior and Android FPS remain untested. The new debug APK is `builds/android/TheLastVow_Phase06_HorrorTest.apk`.
+
+### Phase 07 active monster assets and validation gaps (2026-12-09)
+
+- All ten user-added `res://assets/animations/*.fbx` imported successfully and share a 72-bone Mixamo skeleton. Their clips are present in `res://resources/enemies/zombie_animation_library.tres`; the original source pack's creator/license attribution was not supplied or verified. Confirm distribution rights before public release.
+- No dedicated monster attack, pain, death, breathing, scream, or jumpscare sound was identified in the existing registry. The stalker uses the registered `monster_growl` sparingly and does not fabricate creature audio.
+- The imported zombie character contains 14,934 triangles and one material/texture. It is usable in desktop and Mobile renderer captures, but Android device memory/frame-time testing has not been performed.
+- Its navigation surface is generated as a coarse 28 × 28 terrain grid; tree/rock avoidance uses simple physics steering rather than an obstacle-carved navigation bake. Inspect pathing around dense trunks and off-road dead ends during phone/desktop play.
+- Physical Android install, both Android landscape orientations during monster encounters, and on-device frame pacing remain unverified.
+
+### Phase 07 horror audio addendum update (2026-12-09)
+
+The prior Phase 06 note that no recordings existed for crying, whispers, breathing, branch break, horn or jumpscare stingers is superseded: 14 new MP3s were added across two arrivals, imported, registered and connected to suitable rare events. See `HORROR_AUDIO_MAP.md` for exact paths, durations, source credits and tests.
+
+Still missing: a short creature-specific breath recording (the supplied 17.66 s breathing file is explicitly female human breathing and requires listening review before release), a short flesh/body impact for confirmed hits, and animation foot-contact markers or individual step clips for exact left/right synchronized monster footsteps. Audition/listen quality and Android speaker loudness have not been manually validated. No source MP3 carries license metadata locally; source listing pages are documented, and terms should be rechecked before release.
+
+
+### Newly arrived audio review (2026-12-09)
+
+
+`res://audio/freesound_community-fm-radio-static-82334.mp3` imported, registered and used as a rare distant hidden-forest radio-interference cue; source attribution is caculo (Freesound), listed on Pixabay under its Content License.
+`res://audio/emergency_audio.mp3` imports and is registered for local audition, but has unknown content, creator and rights. It is deliberately unused by story events and excluded from Android exports/public commits until identified. Both are covered by the audio audit test; see `HORROR_AUDIO_MAP.md`.

@@ -19,6 +19,15 @@ func _run() -> void:
 	get_tree().root.add_child(chapter)
 	await get_tree().create_timer(4.0).timeout
 	assert(HorrorDirector._anchors.size() >= 25, "the forest horror director covers the full level with at least 25 terrain-derived encounter anchors")
+	var active_stalker := chapter.get_node_or_null("GeneratedEnvironment/Chapter01ForestStalker") as ForestStalker
+	var stalker_navigation := chapter.get_node_or_null("GeneratedEnvironment/ForestStalkerNavigation") as NavigationRegion3D
+	assert(active_stalker != null and active_stalker.has_required_animation_clips(), "one active stalker uses the ten-clip imported animation library")
+	assert(active_stalker != null and not active_stalker.visible and active_stalker.ai_state == &"dormant", "stalker remains concealed during the wreck tutorial")
+	assert(stalker_navigation != null and stalker_navigation.navigation_mesh.get_polygon_count() == 784, "stalker uses a coarse static navigation mesh generated from sampled Chapter 1 terrain")
+	if active_stalker != null and stalker_navigation != null:
+		var patrol_point: Vector3 = active_stalker.patrol_points[active_stalker.patrol_points.size() - 1]
+		var route := NavigationServer3D.map_get_path(stalker_navigation.get_navigation_map(), active_stalker.global_position, patrol_point, true)
+		assert(route.size() > 1, "stalker navigation can reach a later forest patrol point")
 	assert(HorrorDirector._zones.size() == HorrorDirector._anchors.size(), "each horror region uses a lightweight spatial Area3D trigger")
 	assert(HorrorDirector._monster_scene != null, "the compatible imported monster FBX is available for rare scripted appearances")
 	var monster_report := {"triangles": 0, "mesh_nodes": 0, "skeletons": 0, "animations": []}

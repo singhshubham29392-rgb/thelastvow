@@ -10,6 +10,7 @@ const FLASHLIGHT_PICKUP := preload("res://scenes/interactables/FlashlightPickup.
 const KEY_PICKUP := preload("res://scenes/interactables/CastleKeyPickup.tscn")
 const MEDICAL_KIT_PICKUP := preload("res://scenes/interactables/MedicalKitPickup.tscn")
 const CASTLE_GATE := preload("res://scenes/interactables/CastleEntranceGate.tscn")
+const FOREST_STALKER_SCENE := preload("res://scenes/enemies/ForestStalker.tscn")
 const TREE_WRAPPER := preload("res://scenes/environment/trees/StylizedTree.tscn")
 const BUSH_SCENE := preload("res://scenes/environment/foliage/RealBush.tscn")
 const FOREST_GRASS_SCENE := preload("res://scenes/environment/foliage/GrassPatches.tscn")
@@ -97,6 +98,7 @@ func _ready() -> void:
 	_add_mud_patches()
 	_build_rain()
 	_setup_horror_director()
+	_setup_forest_stalker()
 	_update_story_objective()
 	if not SettingsManager.graphics_preset_changed.is_connected(_apply_graphics_preset):
 		SettingsManager.graphics_preset_changed.connect(_apply_graphics_preset)
@@ -1926,6 +1928,51 @@ func _setup_horror_director() -> void:
 		deep_index += 1
 	HorrorDirector.configure_chapter(self, player, coverage, Callable(self, "_road_center_x"), Callable(self, "_terrain_height"), Callable(self, "_horror_objective_position"))
 	print("Chapter 1 horror coverage registered: %d anchors across the 250 m forest; road/terrain sampled from live level functions." % coverage.size())
+
+func _setup_forest_stalker() -> void:
+	## One coarse, hand-built navigation surface covers the existing forest terrain.
+	## Paths use normal physics collisions for obstacle resolution; no per-tree nav bake.
+	var navigation := NavigationRegion3D.new()
+	navigation.name = "ForestStalkerNavigation"
+	var nav_mesh := NavigationMesh.new()
+	nav_mesh.agent_height = 1.85
+	nav_mesh.agent_radius = 0.42
+	nav_mesh.cell_size = 0.8
+	nav_mesh.cell_height = 0.2
+	var vertices := PackedVector3Array()
+	var polygon_size := 8.0
+	for z_cell in range(28):
+		var z0 := -112.0 + float(z_cell) * polygon_size
+		var z1 := z0 + polygon_size
+		for x_cell in range(28):
+			var x0 := -112.0 + float(x_cell) * polygon_size
+			var x1 := x0 + polygon_size
+			var base_index := vertices.size()
+			vertices.append(Vector3(x0, _terrain_height(x0, z0) + 0.05, z0))
+			vertices.append(Vector3(x0, _terrain_height(x0, z1) + 0.05, z1))
+			vertices.append(Vector3(x1, _terrain_height(x1, z1) + 0.05, z1))
+			vertices.append(Vector3(x1, _terrain_height(x1, z0) + 0.05, z0))
+			nav_mesh.add_polygon(PackedInt32Array([base_index, base_index + 1, base_index + 2, base_index + 3]))
+	nav_mesh.vertices = vertices
+	navigation.navigation_mesh = nav_mesh
+	generated.add_child(navigation)
+	var stalker := FOREST_STALKER_SCENE.instantiate() as ForestStalker
+	stalker.name = "Chapter01ForestStalker"
+	var spawn_z := 54.0
+	var spawn_x := _road_center_x(spawn_z) + 13.5
+	stalker.position = Vector3(spawn_x, _terrain_height(spawn_x, spawn_z) + 0.04, spawn_z)
+	var patrol: Array[Vector3] = []
+	for point_z in [64.0, 34.0, 4.0, -26.0, -56.0, -82.0]:
+		var side := 10.5 if int(point_z) % 2 == 0 else -10.5
+		var point_x := _road_center_x(point_z) + side
+		patrol.append(Vector3(point_x, _terrain_height(point_x, point_z) + 0.04, point_z))
+	stalker.player_path = NodePath("../../Player")
+	stalker.configure(player, patrol)
+	generated.add_child(stalker)
+	var gate := gate_anchor.get_node_or_null("BlackwoodCastleEntrance") as CastleEntranceGate
+	if gate != null and not gate.gate_opened.is_connected(stalker.escape_for_chapter_transition):
+		gate.gate_opened.connect(stalker.escape_for_chapter_transition)
+	print("Chapter 1 active stalker initialized on sampled forest terrain; coarse navigation grid: 28 × 28, patrol nodes: %d." % patrol.size())
 
 func _horror_objective_position() -> Vector3:
 	if not GameManager.has_item("flashlight") or not GameManager.has_item("medical_kit"):

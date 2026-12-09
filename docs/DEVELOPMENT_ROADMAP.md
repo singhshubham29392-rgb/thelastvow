@@ -66,7 +66,27 @@ Desktop sample results and their limits are recorded in `FOREST_HORROR_EVENT_MAP
 
 ## Android usability follow-up (2026-12-09)
 
+## Phase 07 — Active monster in Chapter 1 (2026-12-09)
+
+- [x] Import/audit all ten `assets/animations` FBXs and verify the common skeleton and animation track paths.
+- [x] Compile all ten clips into one AnimationLibrary and use one zombie rig in a reusable Chapter 1 enemy scene.
+- [x] Add a low-cost sampled terrain navigation region, delayed stalker, perception, two animation-synchronized attacks, escape/retreat, player death/retry, fear/audio and flashlight hooks.
+- [x] Run enemy, full Chapter 1, player, touch controls, castle gate and house gate regressions; capture/inspect rendered Windows Forward Mobile poses.
+- [x] Export a new Phase 07 debug APK and verify its signature, package, Game category, and landscape manifest.
+- [ ] Test the APK on a physical Android device. Phone performance and touch behavior during a chase remain unmeasured.
+- [ ] Verify the creator/license terms for the new animation pack and test enemy path recovery in dense trees and optional off-road regions.
+
 - [x] Default a fresh Android install to Low graphics, 30 FPS and 0.72 render scale; reduce distant detail, rain and mobile shadow work in Low mode.
 - [x] Make the in-game touch layout editor visible and reachable on landscape screens; its action resumes directly into drag mode and saves each layout position on Done.
 - [x] Use a dark project clear color to prevent white fallback frames during scene/render startup.
 - [ ] Install the updated APK on the reported phone; verify that the white display event is gone, drag controls, and measure frame pacing. The host cannot reproduce the phone issue.
+
+## Phase 07 audio addendum
+
+- [x] Register/import 14 added MP3 files; connect source-verified cues to HorrorDirector/stalker and keep the unknown-source emergency candidate audition-only.
+- [x] Add positional loops, stinger variants/cooldown, transient ambience ducking, audio audition scene and integration tests.
+- [x] Verify audio, enemy, Chapter 1, player, touch, castle entrance and HouseGate regressions.
+- [ ] Manually audition/tune the new sounds on desktop and Android; validate female breath assignment, exact footfall sync, and loudness with device speakers.
+- [x] Export and signature-verify the separate advanced-horror-audio Android APK; the standalone signed build is under `builds/android/`.
+
+See `HORROR_AUDIO_MAP.md` for source/credit records, cue mapping, test results and missing audio requirements.

@@ -86,9 +86,22 @@ The intro uses actual existing assets and does not substitute the monster for Ha
 
 ## Chapter 1 horror (2026-12-09)
 
+## Phase 07 active stalker animation rig (2026-12-09)
+
+- `res://assets/animations/*.fbx` — ten user-added Mixamo animation sources, all imported and validated. They share the same 72-bone/53-track skeleton and are compiled into `res://resources/enemies/zombie_animation_library.tres`; aliases are `idle`, `walk`, `run`, `crawl`, `attack_primary`, `attack_secondary`, `hit_reaction`, `death`, `turn_left`, and `turn_right`.
+- `res://assets/animations/Zombie Idle.fbx` — single rendered character rig (14,934 triangles, one mesh/material/texture) used by `res://scenes/enemies/ForestStalker.tscn`.
+- `res://tools/build_zombie_animation_library.gd` — rebuilds the compact animation library and rejects incompatible bone or track paths. The runtime does not load nine duplicate character FBX scenes.
+- `res://scenes/enemies/ForestStalker.tscn` — single Chapter 1 `CharacterBody3D`, `NavigationAgent3D`, and `AnimationTree` stalker. It uses existing HorrorDirector, AudioManager, player health/inventory, and gate transition signals.
+
 | Purpose | Existing resource | Use/status |
 |---|---|---|
 | Scripted horror figure | `res://assets/monster+insects.fbx` | Godot-imported skeleton/mesh, 120,666 triangles, 55 mesh nodes, no clips. Used as a short-lived, instance-material-only anonymous silhouette. Source file and original imported materials are preserved. Verify the package license before distribution. |
 | Directional horror audio | Existing `AudioManager` registry: `forest_footsteps`, `leaves`, `owl`, `wolf_howl`, `monster_growl`, `thunderstorm`, `heartbeat` | Reused through the existing SFX/Ambience buses and positional player pool; no replacement recordings fabricated. |
 | Key/gate story events | `CastleKeyOnMossyRock`; `CastleEntranceGate.tscn` | Key pickup and castle gate signals start one-shot saved encounters. The HouseGate has no Chapter 2 or castle horror responsibility. |
 | Spatial horror map | `res://scenes/horror/HorrorZone.tscn` and 34 live generated anchors | Lightweight area triggers use the current road curve, terrain sampler and actual gameplay prop positions; no source environment assets are duplicated. |
+
+### Phase 07 horror audio assets
+
+The 14 newly added MP3s, including a radio-static cue and an unauditioned emergency audio candidate are represented in the development `AudioManager` registry; the unknown-source emergency candidate is never packaged or used in a story event. Their exact paths, source file sizes, imported duration, license/source pages, event use and listening limitations are listed in `HORROR_AUDIO_MAP.md`. The selected two jumpscare recordings are a no-repeat variant key; sound playback remains on the existing SFX/Ambience buses. Intro narration and the ending theme stay on their original keys and are not used as horror cues.
+
+The Android curated export file list includes each source-verified runtime audio path; `emergency_audio.mp3` is excluded because its provenance is unknown. The developer audition scene is not part of release menus or the Android curated export list.

@@ -2,6 +2,9 @@ extends CharacterBody3D
 class_name FirstPersonPlayer
 ## Desktop first-person controller with center-screen interaction and Android touch buttons.
 
+signal player_died
+signal noise_emitted(position: Vector3, intensity: float)
+
 @export var walk_speed := 4.4
 @export var sprint_speed := 7.0
 @export var crouch_speed := 2.2
@@ -36,7 +39,11 @@ var stamina := 100.0
 var max_stamina := 100.0
 var health := 100.0
 var max_health := 100.0
+var is_sprinting := false
+var is_dead := false
 var _footsteps_playing := false
+var _noise_step_timer := 0.0
+var _death_overlay: CanvasLayer
 
 func _ready() -> void:
 	add_to_group("player")
@@ -94,6 +101,9 @@ func _process(_delta: float) -> void:
 		_toggle_inventory()
 
 func _physics_process(delta: float) -> void:
+	if is_dead:
+		velocity = Vector3.ZERO
+		return
 	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_backward") + _touch_move_vector
 	if input_vector.length() > 1.0:
 		input_vector = input_vector.normalized()
@@ -101,6 +111,7 @@ func _physics_process(delta: float) -> void:
 	var target_speed := walk_speed
 	var sprint_toggle := bool(SettingsManager.get_all_settings().get("sprint_toggle", false))
 	var sprinting := (Input.is_action_pressed("sprint") or (_touch_sprint_toggled if sprint_toggle else _touch_sprint_held)) and input_vector.y < -0.1 and not is_crouching and stamina > 0.0
+	is_sprinting = sprinting
 	var crouch_mode := str(SettingsManager.get_all_settings().get("crouch_mode", "toggle"))
 	if crouch_mode == "hold":
 		_set_crouching(Input.is_action_pressed("crouch") or _touch_crouch_held)
@@ -127,12 +138,14 @@ func _physics_process(delta: float) -> void:
 	_update_footsteps()
 
 func take_damage(amount: float) -> void:
-	if amount <= 0.0:
+	if amount <= 0.0 or is_dead:
 		return
 	health = maxf(0.0, health - amount)
 	health_bar.value = health
 	if _mobile_controls:
 		_mobile_controls.queue_redraw()
+	if health <= 0.0:
+		_die()
 
 func set_objective(text: String) -> void:
 	objective_label.text = text
@@ -209,7 +222,13 @@ func _on_pause_toggled(paused: bool) -> void:
 
 func _update_footsteps() -> void:
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
-	_set_footsteps_playing(is_on_floor() and horizontal_speed > 0.55)
+	var moving := is_on_floor() and horizontal_speed > 0.55
+	_set_footsteps_playing(moving)
+	if moving:
+		_noise_step_timer -= get_physics_process_delta_time()
+		if _noise_step_timer <= 0.0:
+			_noise_step_timer = 0.42 if is_sprinting else (0.72 if is_crouching else 0.58)
+			noise_emitted.emit(global_position, 1.0 if is_sprinting else (0.32 if is_crouching else 0.62))
 
 func _set_footsteps_playing(playing: bool) -> void:
 	if _footsteps_playing == playing:
@@ -327,6 +346,53 @@ func _pause_scene_audio(paused: bool) -> void:
 			(node as AudioStreamPlayer3D).stream_paused = paused
 		for child in node.get_children():
 			pending.append(child)
+
+func _die() -> void:
+	if is_dead:
+		return
+	is_dead = true
+	velocity = Vector3.ZERO
+	_set_footsteps_playing(false)
+	set_gameplay_input_enabled(false)
+	player_died.emit()
+	_show_death_overlay()
+
+func _show_death_overlay() -> void:
+	if is_instance_valid(_death_overlay):
+		return
+	_death_overlay = CanvasLayer.new()
+	_death_overlay.name = "PlayerDeathOverlay"
+	_death_overlay.layer = 110
+	_death_overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_death_overlay)
+	var background := ColorRect.new()
+	background.color = Color(0.005, 0.004, 0.008, 0.88)
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.mouse_filter = Control.MOUSE_FILTER_STOP
+	_death_overlay.add_child(background)
+	var panel := VBoxContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.position = Vector2(-180.0, -82.0)
+	panel.size = Vector2(360.0, 164.0)
+	panel.add_theme_constant_override("separation", 22)
+	_death_overlay.add_child(panel)
+	var title := Label.new()
+	title.text = "KHUSHI HAS FALLEN"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 24)
+	title.add_theme_color_override("font_color", Color(0.78, 0.69, 0.64))
+	panel.add_child(title)
+	var retry := Button.new()
+	retry.text = "RETRY FROM LAST CHECKPOINT"
+	retry.custom_minimum_size = Vector2(320.0, 58.0)
+	retry.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	retry.pressed.connect(_retry_from_checkpoint)
+	panel.add_child(retry)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _retry_from_checkpoint() -> void:
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:

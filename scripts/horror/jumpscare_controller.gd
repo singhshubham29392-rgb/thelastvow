@@ -24,9 +24,7 @@ func play(tree: SceneTree, world_position: Vector3, audio_key: String = "monster
 		_layer.add_child(_veil)
 		tree.current_scene.add_child(_layer)
 	if not audio_key.is_empty():
-		var settings := SettingsManager.get_all_settings()
-		var volume := clampf(float(settings.get("jumpscare_volume", 0.75)), 0.0, 1.0)
-		if volume > 0.001: AudioManager.play_positional_sfx(audio_key, world_position, 36.0, linear_to_db(volume))
+		AudioManager.play_horror_stinger(audio_key, world_position, 36.0, -14.0)
 	if bool(SettingsManager.get_all_settings().get("reduced_flashing", false)):
 		_busy = false
 		return

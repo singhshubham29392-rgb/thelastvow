@@ -77,3 +77,17 @@ See [FOREST_HORROR_EVENT_MAP.md](FOREST_HORROR_EVENT_MAP.md) for the sampled wor
 ## Android performance and touch layout follow-up (2026-12-09)
 
 On a fresh mobile install, SettingsManager starts at Low graphics, 30 FPS and 0.72 render scale; values in an existing `user://settings.json` still take precedence. Chapter 1 applies platform-specific vegetation/rain distances and disables moon shadow maps only for Android Low. The render-scale preference is applied immediately during gameplay. The pause menu's scrollable Touch Control Settings includes a prominent **MOVE BUTTONS ON SCREEN** action. It resumes gameplay in edit mode; `MobileTouchControls` keeps its independent touch IDs while a control is dragged and commits its normalized safe-area position on release. Its top **DONE** action exits edit mode. `project.godot` uses a dark fallback clear color to reduce white frames before a scene's first render; the user's device-specific white-frame issue was not reproducible on the desktop host.
+
+## Phase 07 active enemy architecture (2026-12-09)
+
+Chapter 1 owns one `ForestStalker` instance and the terrain navigation resource it needs. The enemy uses a CharacterBody3D capsule, NavigationAgent3D over 784 manually connected terrain cells, physics-ray local steering, and one imported Zombie Idle rig. Ten validated FBX clips are compiled into `resources/enemies/zombie_animation_library.tres`; the animation scenes' duplicate meshes are never loaded at runtime. The runtime dependency graph is `chapter_01_level → ForestStalker → player + managers`; there is no new singleton and no AI-to-level cyclic reference.
+
+Player controller emits rate-limited footstep noise and exposes existing sprint/crouch/flashlight state. ForestStalker consumes those and camera/line-of-sight checks, uses the shared HorrorDirector fear/heartbeat hook and AudioManager positional SFX, and applies damage through `FirstPersonPlayer.take_damage`. The medical kit remains on its existing inventory path. Lethal damage displays a retry button; the stalker retreats on death and on the castle gate's existing `gate_opened` signal. Its hit timing and state transitions are covered by `tests/phase07_enemy_integration_test.tscn` and the Chapter 1 runtime test.
+
+No active enemy AI is attached to `HouseGate`; the entrance trigger, Chapter 2 transition and objective progression remain unchanged. Existing `monster+insects.fbx` remains the anonymous scripted silhouette source. Neither it nor the new stalker identifies the figure as Hariom.
+
+## Phase 07 horror audio extension (2026-12-09)
+
+The existing AudioManager registry is the only source of audio streams. HorrorDirector dispatches bounded positional one-shots on the current SFX bus; there are global and horror-specific caps, inverse-distance attenuation, non-repeating jumpscare variants, a short stinger cooldown, and an ambience-only transient amplifier effect. The temporary duck does not write SettingsManager values. Owner-attached AudioStreamPlayer3D loops for the ForestStalker follow movement and proximity and are stopped on owner/chapter teardown. Pause/lifecycle flows also pause active AudioPlayers.
+
+Primary and secondary attack cues align to their existing validated animation hit fractions, while damage and the optional `successful_hit_audio_key` remain behind the confirmed range/LOS hit check. Audio assets are not edited. Exact animation-event footfall sync and an appropriate successful-hit body impact require additional authored material.

@@ -116,3 +116,9 @@ The incorrect-route capture shows the imported model figure, but its dark materi
 - No verified scream, crying, whisper, breathing, branch-crack, car-horn or jumpscare-stinger recording exists. Existing leaves/footsteps/growls are used as suitable cues. No replacement voice/audio has been fabricated.
 - The `.fbx` package's license/credit file was not found in the asset audit; verify its licensing before release.
 - Graphical key/gate frames were captured, but the mobile/Android rendering and actual phone frame rate still require device testing.
+
+## Phase 07 audio addendum
+
+The existing 34 spatial anchors now draw from the extended `AudioManager` registry: rare horn at the wreck, branch sounds, crying/whispers, breath stingers, screams, demonic laughter and randomized jumpscare stingers. These keep the existing event IDs, save flags and cooldowns. The stalker uses actor-attached positional locomotion and breathing loops plus animation-timed growl/roar strike cues. See `HORROR_AUDIO_MAP.md` for per-file source paths, duration, credits and license listing.
+
+Audio manager integration and six existing gameplay regressions passed. `builds/android/TheLastVow_Phase07_AdvancedHorrorAudio.apk` exports separately and passes v2/v3 signature verification. No ADB device was connected; audio loudness, subjective sound design and phone performance require manual device review. The current female breath recording and missing body-impact/foot-contact event assets are limitations.
