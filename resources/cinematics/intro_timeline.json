@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "subtitle_status": "intro_3.mp3 and the newly imported intro_4.mp3 are distinct recordings and play sequentially. The intro_4 parcel subtitle is the exact user-provided text; verify word-level timing against the recording before release.",
+  "cues": [
+    {"voice":"intro_1", "subtitle":"17 November 1998. Blackwood Castle. Hariom aur Khushi ki shaadi ka din.", "stage":"wedding", "hold":6.0},
+    {"voice":"intro_2", "subtitle":"Achanak saari lights band ho gayin. Andhere mein ek cheekh sunai di.", "stage":"blackout", "hold":3.2},
+    {"voice":"intro_3", "subtitle":"Jab roshni lauti, Hariom gayab tha.", "stage":"empty_hall", "hold":4.0},
+    {"voice":"intro_4", "subtitle":"Saat saal baad...\nKhushi ko ek parcel mila.\nEk chaabi...\nAur ek voice recorder.", "stage":"parcel", "hold":2.5},
+    {"voice":"intro_5", "subtitle":"Khushi, main zinda hoon. Blackwood wapas aao. Lekin agar main dikhun, mere paas mat aana.", "stage":"recorder", "hold":4.0},
+    {"voice":"intro_6", "subtitle":"Raaste mein, achanak kuch car ke saamne aa gaya... aur chaabi andhere mein kho gayi.", "stage":"crash", "hold":5.0}
+  ]
+}

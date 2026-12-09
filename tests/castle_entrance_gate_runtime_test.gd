@@ -61,4 +61,12 @@ func _ready() -> void:
 	gate._on_exit_body_entered(player)
 	assert(transition_started, "crossing after opening starts the Chapter 2 scene transition")
 	print("CASTLE_ENTRANCE_GATE_TEST_PASS: extracted Driveway Gate Old FBX, maps, key lock, collisions, two-leaf animation, positional SFX, one-shot playback and Chapter 2 crossing")
+	sound.stop()
+	sound.stream = null
+	gate.gate_open_sound = null
+	gate.free()
+	player.free()
+	gate_scene = null
+	# The verified crossing queues a real Chapter 2 scene change. Quit now so the test
+	# runner does not continue in the newly loaded chapter.
 	test_tree.quit()

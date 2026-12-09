@@ -1,7 +1,7 @@
 # Development roadmap
 
 1. Complete Phase 01 foundation and asset import review.
-2. Implement first-person player controller, interaction ray, flashlight, crouch/sprint, and mobile touch controls. **In progress:** PlayerTest boots and movement/pickup/flashlight tests pass; castle entrance integration awaits the specified Driveway Gate Old FBX.
+2. Implement first-person player controller, interaction ray, flashlight, crouch/sprint, and mobile touch controls. **In progress:** player, pickup, castle gate and desktop multitouch/action regressions pass. Physical Android testing and APK export remain.
 3. Build one short greybox chapter and validate pacing, navigation, and performance on Windows and Android.
 4. Establish enemy perception/chase/attack states and horror audio/lighting systems.
 5. Expand chapter template through six chapters; author narrative objectives and transitions.
@@ -13,4 +13,40 @@ Do not produce all chapters before the player loop and one representative chapte
 
 ## Active milestone
 
-F5 launches `scenes/chapters/chapter_01/chapter_01.tscn`; `scenes/player/PlayerTest.tscn` remains a focused test scene. Chapter 1 has the extracted Blackwood entrance at `res://assets/gate_fbx/gate_fbx.fbx`, and the key-to-gate-to-Chapter-2 integration test passes. The remaining roadmap should focus on gameplay and visual playtesting rather than waiting for the gate model.
+F5 launches `scenes/ui/SplashScreen.tscn`; `scenes/player/PlayerTest.tscn` remains a focused test scene. Chapter 1 has the extracted Blackwood entrance at `res://assets/gate_fbx/gate_fbx.fbx`, and the key-to-gate-to-Chapter-2 integration test passes. The remaining roadmap should focus on gameplay and visual playtesting rather than waiting for the gate model.
+
+## Startup experience milestone (2026-12-09)
+
+- [x] Splash → menu startup replaces direct Chapter 1 launch for F5; Chapter 1 remains available with F6.
+- [x] Functional main menu panels for new game, continue, chapter select, settings, credits and exit.
+- [x] Threaded loading screen with engine progress.
+- [x] Data-driven cinematic voice cue timeline, chapter title and existing Chapter 1 wake transition.
+- [x] Resource import and desktop screenshot review for splash/menu/settings/chapter select/credits.
+- [ ] Verify the complete original narration mapping against the recordings; the newly imported intro_4 parcel clip is registered and used, but its word-level subtitle timing still needs listening review.
+- [ ] Add missing parcel/recorder/Hariom/wedding/crash assets or author approved non-character story props.
+- [ ] Run the full unskipped intro through Chapter 1 pickups, gate, save/continue and Chapter 2 regression in a normal user-data environment.
+- [x] Create a 55,275-triangle mobile castle LOD with a 2K texture; validate visual appearance and performance on Android hardware before claiming the 30 FPS target.
+
+F5 starts at `scenes/ui/SplashScreen.tscn`. Existing forests, gate, player and managers remain the gameplay foundation. Later chapters and all three ending variations remain future work.
+
+## Startup and intro follow-up
+
+- [x] Add creator splash, main menu, settings/chapter/credits panels, threaded loader, intro timeline and Chapter 1 wake handoff.
+- [x] Capture and inspect desktop splash/menu/intro/Chapter 1 scenes; run Chapter 1, player, castle-gate and house-gate regressions.
+- [ ] Automate menu action tests for Start, Continue/no-save, Continue/valid-save, overwrite confirmation, settings persistence and exit.
+- [ ] Listen to each supplied voice recording and verify subtitle wording/timing; do not present provisional cue mapping as final synchronization.
+- [ ] Source appropriately licensed Hariom, parcel/recorder, wedding detail and crash/forest-drive assets; build the intro set without exposing the monster or Victor's story.
+- [ ] Optimize the 461k-triangle castle for mobile/menu use and profile the startup path on Android hardware.
+
+Latest captured frames are in `tests/startup_*.png` and `tests/intro_*.png`. They are 1152×648 D3D12 desktop images, not Android results. The wedding and drive sequences remain visually incomplete pending the assets above.
+
+
+## Android test build status (2026-12-09)
+
+- [x] Build and signature-verify an ARM64 Android debug APK using Godot 4.7.2 export templates.
+- [x] Include runtime-loaded startup, intro, Chapter 1, touch-control, gate and audio dependencies.
+- [x] Add an in-game layout editor for moving touchscreen controls during play.
+- [ ] Install and play on an Android device. No ADB device is connected in this environment.
+- [ ] Measure Android frame rate and tune from real device results; the 30 FPS goal remains unverified.
+
+APK: `builds/android/TheLastVow_MobileTest.apk` (debug-signed sideload build, approximately 377 MiB). Android uses the 55,275-triangle castle LOD; the 461k-triangle source remains for desktop.

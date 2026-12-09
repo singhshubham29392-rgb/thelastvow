@@ -5,6 +5,18 @@ signal transition_started
 signal transition_finished(scene_path: String)
 
 var _changing_scene := false
+var pending_threaded_path := ""
+
+func change_to_threaded(scene_path: String) -> void:
+	if _changing_scene or not ResourceLoader.exists(scene_path):
+		push_warning("SceneManager: scene is unavailable: %s" % scene_path)
+		return
+	var request := ResourceLoader.load_threaded_request(scene_path)
+	if request != OK:
+		change_to(scene_path)
+		return
+	pending_threaded_path = scene_path
+	change_to("res://scenes/ui/LoadingScreen.tscn")
 
 func change_to(scene_path: String) -> void:
 	if _changing_scene or not ResourceLoader.exists(scene_path):

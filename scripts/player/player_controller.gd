@@ -27,38 +27,58 @@ var has_flashlight := false
 var flashlight_on := false
 var is_crouching := false
 var _standing_capsule_height := 1.8
-var _touch_buttons: Array[Button] = []
+var _touch_move_vector := Vector2.ZERO
+var _touch_sprint_held := false
+var _touch_sprint_toggled := false
+var _touch_crouch_held := false
+var _mobile_controls: MobileTouchControls
 var stamina := 100.0
 var max_stamina := 100.0
 var health := 100.0
 var max_health := 100.0
+var _footsteps_playing := false
 
 func _ready() -> void:
 	add_to_group("player")
 	camera.current = true
 	pause_menu.set_player(self)
 	_pause_menu_setup()
+	SaveManager.restore_player_state(self)
 	flashlight.visible = false
 	has_flashlight = GameManager.has_item("flashlight")
 	interaction_ray.add_exception(self)
 	if capsule_shape.shape is CapsuleShape3D:
 		_standing_capsule_height = (capsule_shape.shape as CapsuleShape3D).height
-	if not OS.has_feature("mobile"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if bool(SettingsManager.get_all_settings().get("touch_layout_edit_mode", false)):
+		SettingsManager.set_preference("touch_layout_edit_mode", false)
+	if OS.has_feature("mobile"):
+		Input.emulate_mouse_from_touch = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_attach_mobile_controls()
 	else:
-		_add_touch_controls()
+		_attach_mobile_controls()
+		if not _mobile_preview_enabled():
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_update_hud()
 
+func set_gameplay_input_enabled(enabled: bool) -> void:
+	set_process(enabled)
+	set_physics_process(enabled)
+	set_process_input(enabled)
+	set_process_unhandled_input(enabled)
+	if _mobile_controls:
+		_mobile_controls.set_controls_visible(enabled and not pause_menu.visible)
+
 func _unhandled_input(event: InputEvent) -> void:
+	var sensitivity := float(SettingsManager.get_all_settings().get("mouse_sensitivity", mouse_sensitivity))
+	var invert := -1.0 if bool(SettingsManager.get_all_settings().get("invert_camera", false)) else 1.0
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		head.rotation.x = clampf(head.rotation.x - event.relative.y * mouse_sensitivity, deg_to_rad(-82.0), deg_to_rad(82.0))
-	elif event is InputEventScreenDrag and OS.has_feature("mobile"):
-		var viewport_size: Vector2 = get_viewport().get_visible_rect().size
-		if event.position.y < viewport_size.y - 270.0 and event.position.x > viewport_size.x * 0.28:
-			rotate_y(-event.relative.x * mouse_sensitivity * 1.35)
-			head.rotation.x = clampf(head.rotation.x - event.relative.y * mouse_sensitivity * 1.35, deg_to_rad(-82.0), deg_to_rad(82.0))
-	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		rotate_y(-event.relative.x * sensitivity)
+		head.rotation.x = clampf(head.rotation.x - event.relative.y * sensitivity * invert, deg_to_rad(-82.0), deg_to_rad(82.0))
+	elif event is InputEventKey and event.is_action_pressed("ui_cancel") and not pause_menu.visible:
+		pause_menu.toggle_pause()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not _mobile_preview_enabled():
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _process(_delta: float) -> void:
@@ -68,16 +88,22 @@ func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("flashlight"):
 		toggle_flashlight()
 	if Input.is_action_just_pressed("crouch"):
-		_set_crouching(not is_crouching)
+		if str(SettingsManager.get_all_settings().get("crouch_mode", "toggle")) == "toggle":
+			_set_crouching(not is_crouching)
 	if Input.is_action_just_pressed("inventory"):
-		inventory_panel.visible = not inventory_panel.visible
-		_update_hud()
+		_toggle_inventory()
 
 func _physics_process(delta: float) -> void:
-	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
+	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_backward") + _touch_move_vector
+	if input_vector.length() > 1.0:
+		input_vector = input_vector.normalized()
 	var wish_direction := (transform.basis * Vector3(input_vector.x, 0.0, input_vector.y)).normalized()
 	var target_speed := walk_speed
-	var sprinting := Input.is_action_pressed("sprint") and input_vector.y < -0.1 and not is_crouching and stamina > 0.0
+	var sprint_toggle := bool(SettingsManager.get_all_settings().get("sprint_toggle", false))
+	var sprinting := (Input.is_action_pressed("sprint") or (_touch_sprint_toggled if sprint_toggle else _touch_sprint_held)) and input_vector.y < -0.1 and not is_crouching and stamina > 0.0
+	var crouch_mode := str(SettingsManager.get_all_settings().get("crouch_mode", "toggle"))
+	if crouch_mode == "hold":
+		_set_crouching(Input.is_action_pressed("crouch") or _touch_crouch_held)
 	if is_crouching:
 		target_speed = crouch_speed
 	elif sprinting:
@@ -98,12 +124,15 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_velocity
 	move_and_slide()
 	_update_interaction_prompt()
+	_update_footsteps()
 
 func take_damage(amount: float) -> void:
 	if amount <= 0.0:
 		return
 	health = maxf(0.0, health - amount)
 	health_bar.value = health
+	if _mobile_controls:
+		_mobile_controls.queue_redraw()
 
 func set_objective(text: String) -> void:
 	objective_label.text = text
@@ -133,17 +162,21 @@ func _update_interaction_prompt() -> void:
 	interaction_ray.force_raycast_update()
 	if interaction_ray.is_colliding():
 		var target := interaction_ray.get_collider() as Node
-		if target != null and target.has_method("get_interaction_prompt"):
+		if target != null and target.has_method("interact") and target.has_method("get_interaction_prompt"):
 			interaction_prompt.text = "[E / USE] " + str(target.get_interaction_prompt())
 			interaction_prompt.visible = true
+			if _mobile_controls:
+				_mobile_controls.set_interaction_available(true)
 			return
 	interaction_prompt.visible = false
+	if _mobile_controls:
+		_mobile_controls.set_interaction_available(false)
 
 func _update_hud() -> void:
 	if not is_node_ready():
 		return
-	var key_state := "CASTLE KEY  [FOUND]" if GameManager.has_item("castle_key") else "CASTLE KEY  [MISSING]"
-	var flashlight_state := "FLASHLIGHT  [ON]" if flashlight_on else ("FLASHLIGHT  [OFF]" if has_flashlight else "FLASHLIGHT  [NOT FOUND]")
+	var key_state := "KEY [FOUND]" if GameManager.has_item("castle_key") else "KEY [MISSING]"
+	var flashlight_state := "LIGHT [ON]" if flashlight_on else ("LIGHT [OFF]" if has_flashlight else "LIGHT [NOT FOUND]")
 	inventory_label.text = "%s   |   %s" % [key_state, flashlight_state]
 	if is_instance_valid(inventory_detail):
 		inventory_detail.text = "FLASHLIGHT     %s\nMEDICAL KIT   %s\nCASTLE KEY     %s" % [
@@ -151,67 +184,162 @@ func _update_hud() -> void:
 			"CARRIED" if GameManager.has_item("medical_kit") else "NOT FOUND",
 			"CARRIED" if GameManager.has_item("castle_key") else "NOT FOUND",
 		]
+	if _mobile_controls:
+		_mobile_controls.queue_redraw()
 
 func _pause_menu_setup() -> void:
 	pause_menu.pause_toggled.connect(_on_pause_toggled)
+	if not SettingsManager.preference_changed.is_connected(_on_player_preference_changed):
+		SettingsManager.preference_changed.connect(_on_player_preference_changed)
 	_update_hud()
+
+func _on_player_preference_changed(key: String, value: Variant) -> void:
+	if key == "touch_layout_edit_mode" and _mobile_controls:
+		_mobile_controls.set_controls_visible(bool(value) or not pause_menu.visible)
 
 func _on_pause_toggled(paused: bool) -> void:
 	get_tree().paused = paused
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else (Input.MOUSE_MODE_CAPTURED if not OS.has_feature("mobile") else Input.MOUSE_MODE_VISIBLE)
+	if _mobile_controls:
+		_mobile_controls.set_controls_visible(not paused or bool(SettingsManager.get_all_settings().get("touch_layout_edit_mode", false)))
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused or OS.has_feature("mobile") or _mobile_preview_enabled() else Input.MOUSE_MODE_CAPTURED
+	_pause_scene_audio(paused)
+	if paused:
+		_touch_sprint_toggled = false
+		_set_footsteps_playing(false)
+
+func _update_footsteps() -> void:
+	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	_set_footsteps_playing(is_on_floor() and horizontal_speed > 0.55)
+
+func _set_footsteps_playing(playing: bool) -> void:
+	if _footsteps_playing == playing:
+		return
+	_footsteps_playing = playing
+	AudioManager.set_looping_sfx("forest_footsteps", playing, -12.0)
 
 func _set_crouching(enabled: bool) -> void:
 	if is_crouching == enabled or not (capsule_shape.shape is CapsuleShape3D):
+		return
+	if not enabled and not _has_standing_clearance():
 		return
 	is_crouching = enabled
 	var shape := (capsule_shape.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
 	shape.height = 1.12 if enabled else _standing_capsule_height
 	capsule_shape.shape = shape
 	capsule_shape.position.y = shape.height * 0.5
-	head.position.y = 0.94 if enabled else 1.58
+	var tween := create_tween()
+	tween.tween_property(head, "position:y", 0.94 if enabled else 1.58, 0.16).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
-func _add_touch_controls() -> void:
-	var layer := Control.new()
-	layer.name = "AndroidTouchControls"
-	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	$HUD.add_child(layer)
-	_add_touch_button(layer, "↑", "move_forward", Vector2(86, -190), Vector2(82, 68))
-	_add_touch_button(layer, "↓", "move_backward", Vector2(86, -70), Vector2(82, 68))
-	_add_touch_button(layer, "←", "move_left", Vector2(8, -130), Vector2(72, 68))
-	_add_touch_button(layer, "→", "move_right", Vector2(174, -130), Vector2(72, 68))
-	_add_touch_button(layer, "RUN", "sprint", Vector2(8, -58), Vector2(82, 54))
-	_add_touch_button(layer, "JUMP", "jump", Vector2(-96, -190), Vector2(86, 66), true)
-	_add_touch_button(layer, "USE", "interact", Vector2(-96, -112), Vector2(86, 66), true)
-	_add_touch_button(layer, "LIGHT", "flashlight", Vector2(-96, -34), Vector2(86, 66), true)
-	_add_touch_button(layer, "CROUCH", "crouch", Vector2(-190, -34), Vector2(86, 66), true)
-	var pause_button := Button.new()
-	pause_button.text = "Ⅱ"
-	pause_button.focus_mode = Control.FOCUS_NONE
-	pause_button.anchor_left = 1.0
-	pause_button.anchor_right = 1.0
-	pause_button.offset_left = -78.0
-	pause_button.offset_right = -18.0
-	pause_button.offset_top = 18.0
-	pause_button.offset_bottom = 78.0
-	pause_button.pressed.connect(pause_menu.toggle_pause)
-	layer.add_child(pause_button)
+	if _mobile_controls:
+		_mobile_controls.queue_redraw()
 
-func _add_touch_button(layer: Control, caption: String, action: StringName, offset: Vector2, button_size: Vector2, right_side: bool = false) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.focus_mode = Control.FOCUS_NONE
-	button.size = button_size
-	button.modulate = Color(1.0, 1.0, 1.0, 0.72)
-	button.anchor_left = 1.0 if right_side else 0.0
-	button.anchor_right = 1.0 if right_side else 0.0
-	button.anchor_top = 1.0
-	button.anchor_bottom = 1.0
-	button.offset_left = offset.x
-	button.offset_right = offset.x + button_size.x
-	button.offset_top = offset.y
-	button.offset_bottom = offset.y + button_size.y
-	button.button_down.connect(func() -> void: Input.action_press(action))
-	button.button_up.connect(func() -> void: Input.action_release(action))
-	layer.add_child(button)
-	_touch_buttons.append(button)
+func _attach_mobile_controls() -> void:
+	var packed := load("res://scenes/player/MobileTouchControls.tscn") as PackedScene
+	if packed == null:
+		push_error("MobileTouchControls scene is missing")
+		return
+	_mobile_controls = packed.instantiate() as MobileTouchControls
+	_mobile_controls.name = "MobileTouchControls"
+	_mobile_controls.player_controller = self
+	$HUD.add_child(_mobile_controls)
+	_mobile_controls.movement_changed.connect(func(value: Vector2) -> void: _touch_move_vector = value)
+	_mobile_controls.camera_dragged.connect(_on_touch_camera_dragged)
+	_mobile_controls.action_pressed.connect(_on_touch_action_pressed)
+	_mobile_controls.action_released.connect(_on_touch_action_released)
+	_mobile_controls.refresh_enabled()
+
+func _on_touch_camera_dragged(relative: Vector2) -> void:
+	if pause_menu.visible or inventory_panel.visible:
+		return
+	var settings := SettingsManager.get_all_settings()
+	var touch_scale := float(settings.get("touch_sensitivity", 1.0))
+	var invert := -1.0 if bool(settings.get("invert_camera", false)) else 1.0
+	rotate_y(-relative.x * mouse_sensitivity * touch_scale * 1.35)
+	head.rotation.x = clampf(head.rotation.x - relative.y * mouse_sensitivity * touch_scale * 1.35 * invert, deg_to_rad(-82.0), deg_to_rad(82.0))
+
+func _on_touch_action_pressed(action: StringName) -> void:
+	match action:
+		&"interact": _try_interact()
+		&"flashlight": toggle_flashlight()
+		&"medical": use_medical_kit()
+		&"inventory": _toggle_inventory()
+		&"pause": pause_menu.toggle_pause()
+		&"sprint":
+			if bool(SettingsManager.get_all_settings().get("sprint_toggle", false)):
+				_touch_sprint_toggled = not _touch_sprint_toggled
+			else:
+				_touch_sprint_held = true
+		&"crouch":
+			if str(SettingsManager.get_all_settings().get("crouch_mode", "toggle")) == "toggle":
+				_set_crouching(not is_crouching)
+			else:
+				_touch_crouch_held = true
+	if _mobile_controls:
+		_mobile_controls.queue_redraw()
+
+func _on_touch_action_released(action: StringName) -> void:
+	if action == &"sprint":
+		_touch_sprint_held = false
+	elif action == &"crouch":
+		_touch_crouch_held = false
+
+func _toggle_inventory() -> void:
+	inventory_panel.visible = not inventory_panel.visible
+	if _mobile_controls:
+		_mobile_controls.set_look_blocked(inventory_panel.visible)
+	_update_hud()
+
+func use_medical_kit() -> bool:
+	if health >= max_health or not GameManager.remove_item("medical_kit"):
+		return false
+	health = minf(max_health, health + 45.0)
+	health_bar.value = health
+	_update_hud()
+	SaveManager.save_game()
+	return true
+
+func _has_standing_clearance() -> bool:
+	var standing := (capsule_shape.shape as CapsuleShape3D).duplicate() as CapsuleShape3D
+	standing.height = _standing_capsule_height
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = standing
+	query.transform = global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, standing.height * 0.5, 0.0))
+	query.collision_mask = collision_mask
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+func _mobile_preview_enabled() -> bool:
+	return bool(SettingsManager.get_all_settings().get("mobile_control_preview", false))
+
+func _pause_scene_audio(paused: bool) -> void:
+	AudioManager.set_audio_paused(paused)
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
+	var pending: Array[Node] = [scene]
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		if node is AudioStreamPlayer:
+			(node as AudioStreamPlayer).stream_paused = paused
+		elif node is AudioStreamPlayer2D:
+			(node as AudioStreamPlayer2D).stream_paused = paused
+		elif node is AudioStreamPlayer3D:
+			(node as AudioStreamPlayer3D).stream_paused = paused
+		for child in node.get_children():
+			pending.append(child)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if bool(SettingsManager.get_all_settings().get("touch_layout_edit_mode", false)):
+			SettingsManager.set_preference("touch_layout_edit_mode", false)
+		if _mobile_controls:
+			_mobile_controls.clear_active_inputs()
+		_touch_sprint_held = false
+		_touch_sprint_toggled = false
+		_touch_crouch_held = false
+		if not pause_menu.visible:
+			pause_menu.toggle_pause()
+
+func _exit_tree() -> void:
+	if _mobile_controls:
+		_mobile_controls.clear_active_inputs()

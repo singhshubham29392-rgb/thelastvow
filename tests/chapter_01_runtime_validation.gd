@@ -2,13 +2,14 @@ extends Node
 ## Smoke validation for Chapter 1 scene composition and core playable progression.
 
 const CHAPTER_SCENE := "res://scenes/chapters/chapter_01/chapter_01.tscn"
-const EXPECTED_MAIN := "res://scenes/chapters/chapter_01/chapter_01.tscn"
+const EXPECTED_MAIN := "res://scenes/ui/SplashScreen.tscn"
 
 func _ready() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
-	assert(ProjectSettings.get_setting("application/run/main_scene", "") == EXPECTED_MAIN, "F5 launches Chapter 1")
+	assert(ProjectSettings.get_setting("application/run/main_scene", "") == EXPECTED_MAIN, "F5 launches the creator splash before the main menu")
+	assert(load("res://scenes/ui/MainMenu.tscn") is PackedScene, "splash has a main menu destination")
 	var packed := load(CHAPTER_SCENE) as PackedScene
 	assert(packed != null, "Chapter 1 scene loads")
 	if packed == null:
@@ -21,8 +22,19 @@ func _run() -> void:
 	var terrain_body := chapter.get_node_or_null("GeneratedEnvironment/TerrainCollision") as StaticBody3D
 	assert(player != null and player.is_on_floor(), "player settles onto terrain collision")
 	assert(terrain_body != null and terrain_body.get_child(0).shape is HeightMapShape3D, "terrain has HeightMap collision")
+	_assert_world_boundary(chapter, player)
 	assert(chapter.get_node_or_null("GeneratedEnvironment/UnevenForestSoil") is MeshInstance3D, "terrain mesh is generated")
-	assert(chapter.get_node_or_null("GeneratedEnvironment/ElenaCrashSiteCar") != null, "one repaired crash car is present")
+	assert(chapter.get_node_or_null("GeneratedEnvironment/KhushiCrashSiteCar") != null, "one repaired crash car is present")
+	var key_ground_position := chapter.get_node("Pickups/CastleKeyOnMossyRock") as Node3D
+	assert(absf(key_ground_position.global_position.y - chapter._terrain_height(key_ground_position.global_position.x, key_ground_position.global_position.z) - 0.015) < 0.02, "castle key pickup root is grounded on the terrain")
+	assert(chapter.get_node_or_null("GeneratedEnvironment/AddedMudPuddleRoadPatch") is MeshInstance3D, "new muddy puddle geometry is used as a road-only overlay")
+	assert(chapter.get_node_or_null("GeneratedEnvironment/ContinuousRoadMudWash") is MeshInstance3D, "muddy surface follows the complete road without adding collision")
+	assert(_count_named_nodes(chapter, "RoadWetMudPatch_") >= 8, "wet road mud is placed across the route")
+	assert(_count_named_nodes(chapter, "VisibleForestGrassCell_") >= 75, "the single grass type is spatially batched across the whole forest")
+	assert(_count_grass_cell_instances(chapter) >= 70000, "dense long grass covers the full forest before the player starts")
+	assert(_grass_cell_uses_imported_texture(chapter), "the forest grass cells retain the selected imported grass texture")
+	assert(_count_named_nodes(chapter, "ForestGrassPatches") == 0 and _count_named_nodes(chapter, "ForestGrassClumps") == 0 and _count_named_nodes(chapter, "LowPolyGrass_") == 0, "only the selected grass type is used in Chapter 1")
+	assert(_nearest_grass_cell_distance(chapter, player) <= 16.0, "a grass cell is fully within visibility range near the starting camera, including Low preset")
 	var flashlight := chapter.get_node_or_null("Pickups/FlashlightByWreck") as CollectiblePickup
 	var medkit := chapter.get_node_or_null("Pickups/MedicalKitBesideWreck") as CollectiblePickup
 	var key := chapter.get_node_or_null("Pickups/CastleKeyOnMossyRock") as CollectiblePickup
@@ -34,6 +46,12 @@ func _run() -> void:
 	assert(_count_multimesh_nodes(chapter) >= 8, "vegetation is instanced in MultiMesh batches")
 	assert(chapter.get_node_or_null("GeneratedEnvironment/CastleRoadsideBarrierCollision") is StaticBody3D, "boulder rows have solid side barrier collision")
 	assert(player.global_position.distance_to(chapter._car_position) < 20.0, "player starts near the crash site")
+	_assert_route_walkable(chapter, player, terrain_body)
+	var tree_collisions := _count_named_nodes(chapter, "TreeTrunkCollision_")
+	assert(tree_collisions >= 1200, "all reachable normal and full-map leafy tree trunks have simple collision (found %d)" % tree_collisions)
+	assert(_count_named_nodes(chapter, "GreenForestTree_") >= 4, "two textured green tree variants are batched into map-wide MultiMeshes")
+	assert(_has_only_simple_tree_collisions(chapter), "tree colliders are simple cylinders grouped under StaticBody3D cells")
+	_assert_each_stylized_tree_blocks_player(chapter, player)
 	assert(chapter._current_objective == "Search the wreck for a flashlight.", "initial objective matches missing inventory")
 	flashlight.interact(player)
 	await get_tree().process_frame
@@ -53,7 +71,25 @@ func _run() -> void:
 	assert(chapter._current_objective == "Unlock the Blackwood entrance and cross the gate.", "entrance objective appears only after all items are collected and gate is near")
 	gate.interact(player)
 	assert(gate.is_unlocked and gate.is_open, "collected castle key unlocks and opens the main gate")
+	var previous_preset := SettingsManager.get_graphics_preset()
+	for preset in ["low", "medium", "high"]:
+		SettingsManager.apply_settings({"graphics_quality": preset})
+		assert(SettingsManager.get_graphics_preset() == StringName(preset), "graphics preset %s applies" % preset)
+	SettingsManager.apply_settings({"graphics_quality": str(previous_preset)})
 	print("CHAPTER_01_RUNTIME_PASS: F5 scene, terrain and player grounding, wreck pickups/objective order, key-gated entrance, collision barriers and instanced vegetation")
+	chapter.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	# Release test-owned MP3 playback streams before the validation process exits.
+	for audio_node in AudioManager.get_children():
+		if audio_node is AudioStreamPlayer or audio_node is AudioStreamPlayer3D:
+			audio_node.stop()
+			audio_node.stream = null
+			audio_node.free()
+	AudioManager._ambience_layers.clear()
+	AudioManager._looping_sfx.clear()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().quit()
 
 func _count_multimesh_nodes(node: Node) -> int:
@@ -61,3 +97,122 @@ func _count_multimesh_nodes(node: Node) -> int:
 	for child in node.get_children():
 		count += _count_multimesh_nodes(child)
 	return count
+
+func _count_named_nodes(node: Node, prefix: String) -> int:
+	var count := 1 if node.name.begins_with(prefix) else 0
+	for child in node.get_children():
+		count += _count_named_nodes(child, prefix)
+	return count
+
+func _nearest_grass_cell_distance(node: Node, player: Node3D) -> float:
+	var nearest := INF
+	if node is MultiMeshInstance3D and node.name.begins_with("VisibleForestGrassCell_"):
+		nearest = (node as Node3D).global_position.distance_to(player.global_position)
+	for child in node.get_children():
+		nearest = minf(nearest, _nearest_grass_cell_distance(child, player))
+	return nearest
+
+func _count_grass_cell_instances(node: Node) -> int:
+	var count := 0
+	if node is MultiMeshInstance3D and node.name.begins_with("VisibleForestGrassCell_"):
+		var batch := node as MultiMeshInstance3D
+		if batch.multimesh != null:
+			count += batch.multimesh.instance_count
+	for child in node.get_children():
+		count += _count_grass_cell_instances(child)
+	return count
+
+func _grass_cell_uses_imported_texture(node: Node) -> bool:
+	if node is MultiMeshInstance3D and node.name.begins_with("VisibleForestGrassCell_"):
+		var batch := node as MultiMeshInstance3D
+		if batch.multimesh != null and batch.multimesh.mesh != null:
+			for surface_index in batch.multimesh.mesh.get_surface_count():
+				var material := batch.multimesh.mesh.surface_get_material(surface_index) as StandardMaterial3D
+				if material != null and material.albedo_texture != null:
+					return true
+	for child in node.get_children():
+		if _grass_cell_uses_imported_texture(child):
+			return true
+	return false
+
+func _has_only_simple_tree_collisions(node: Node) -> bool:
+	if node.name.begins_with("TreeTrunkCollision_"):
+		if not node is CollisionShape3D or not (node as CollisionShape3D).shape is CylinderShape3D or not node.get_parent() is StaticBody3D:
+			return false
+	for child in node.get_children():
+		if not _has_only_simple_tree_collisions(child):
+			return false
+	return true
+
+func _assert_each_stylized_tree_blocks_player(chapter: Node3D, player: FirstPersonPlayer) -> void:
+	var space := player.get_world_3d().direct_space_state
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.34
+	capsule.height = 1.8
+	for tree_index in 14:
+		var name := "TreeTrunkCollision_%04d" % tree_index
+		var collision := _find_named_node(chapter, name) as CollisionShape3D
+		assert(collision != null, "stylized model %d has a generated trunk collider" % (tree_index / 2 + 1))
+		if collision == null:
+			continue
+		assert(collision.scale.x > 0.6 and collision.scale.x < 1.3 and is_equal_approx(collision.scale.x, collision.scale.y), "stylized model %d collider follows its instance scale" % (tree_index / 2 + 1))
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = capsule
+		query.transform = Transform3D(Basis.IDENTITY, collision.global_position)
+		query.collision_mask = 1
+		query.exclude = [player.get_rid()]
+		var contacts := space.intersect_shape(query, 32)
+		var collider_found := false
+		for contact in contacts:
+			collider_found = collider_found or contact.get("collider") == collision.get_parent()
+		assert(collider_found, "stylized model %d blocks the player with a simple collider" % (tree_index / 2 + 1))
+
+func _find_named_node(node: Node, target_name: String) -> Node:
+	if node.name == target_name:
+		return node
+	for child in node.get_children():
+		var found := _find_named_node(child, target_name)
+		if found != null:
+			return found
+	return null
+
+func _assert_route_walkable(chapter: Node3D, player: FirstPersonPlayer, terrain_body: StaticBody3D) -> void:
+	var space := player.get_world_3d().direct_space_state
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.34
+	capsule.height = 1.8
+	var route_start_z: float = player.global_position.z
+	var route_end_z: float = chapter._gate_position.z + 2.0
+	for step in range(0, 33):
+		var z := lerpf(route_start_z, route_end_z, float(step) / 32.0)
+		for lane_offset in [-2.5, -1.25, 0.0, 1.25, 2.5]:
+			var x: float = chapter._road_center_x(z) + lane_offset
+			var ground: float = chapter._terrain_height(x, z)
+			var ray := PhysicsRayQueryParameters3D.create(Vector3(x, ground + 8.0, z), Vector3(x, ground - 4.0, z), 1, [player.get_rid()])
+			var hit := space.intersect_ray(ray)
+			var hit_name := str((hit.get("collider") as Node).name) if not hit.is_empty() else "<no collider>"
+			assert(not hit.is_empty() and hit.get("collider") == terrain_body, "continuous terrain support at road sample x=%.1f z=%.1f (hit %s)" % [x, z, hit_name])
+			var shape_query := PhysicsShapeQueryParameters3D.new()
+			shape_query.shape = capsule
+			shape_query.transform = Transform3D(Basis.IDENTITY, Vector3(x, ground + 1.12, z))
+			shape_query.collision_mask = 1
+			shape_query.exclude = [player.get_rid()]
+			var blockers := space.intersect_shape(shape_query, 16)
+			for blocker in blockers:
+				assert(blocker.get("collider") == terrain_body, "road walking lane is not blocked at x=%.1f z=%.1f" % [x, z])
+	assert(route_end_z < route_start_z, "walkable road samples extend from the start toward the castle gate")
+
+func _assert_world_boundary(chapter: Node3D, player: FirstPersonPlayer) -> void:
+	var boundary := chapter.get_node_or_null("GeneratedEnvironment/WorldBoundaryCollision") as StaticBody3D
+	assert(boundary != null and boundary.get_child_count() == 40, "four terrain edges have continuous, overlapping collision walls")
+	if boundary == null:
+		return
+	for child in boundary.get_children():
+		assert(child is CollisionShape3D and (child as CollisionShape3D).shape is BoxShape3D, "world boundary uses simple box collision")
+	var saved_transform := player.global_transform
+	var test_x := 121.0
+	var test_z := 0.0
+	player.global_position = Vector3(test_x, chapter._terrain_height(test_x, test_z) + 0.04, test_z)
+	var collision := player.move_and_collide(Vector3(5.0, 0.0, 0.0), true)
+	assert(collision != null and collision.get_collider() == boundary, "player cannot move through the world edge")
+	player.global_transform = saved_transform

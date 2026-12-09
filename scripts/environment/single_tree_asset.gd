@@ -24,16 +24,16 @@ func _ready() -> void:
 	visual_root.scale = Vector3.ONE * model_scale
 	visual_root.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z) * model_scale
 	add_child(visual_root)
-	var root_inverse: Transform3D = tree_root.global_transform.affine_inverse()
+	var root_inverse: Transform3D = Transform3D.IDENTITY
 	for source_mesh in source_meshes:
 		var mesh_copy := MeshInstance3D.new()
 		mesh_copy.name = source_mesh.name
 		mesh_copy.mesh = source_mesh.mesh
-		mesh_copy.transform = root_inverse * source_mesh.global_transform
+		mesh_copy.transform = root_inverse * _relative_transform(tree_root, source_mesh)
 		_repair_surface_materials(source_mesh, mesh_copy)
 		visual_root.add_child(mesh_copy)
 	_add_trunk_collision(bounds.size.y * model_scale)
-	source_root.queue_free()
+	source_root.free()
 
 func _find_named_node(node: Node, target_name: String) -> Node:
 	if node.name == target_name:
@@ -53,9 +53,9 @@ func _collect_meshes(node: Node, result: Array[MeshInstance3D]) -> void:
 func _tree_local_bounds(tree_root: Node, meshes: Array[MeshInstance3D]) -> AABB:
 	var result := AABB()
 	var first := true
-	var root_inverse: Transform3D = tree_root.global_transform.affine_inverse()
+	var root_inverse: Transform3D = Transform3D.IDENTITY
 	for mesh_instance in meshes:
-		var relative := root_inverse * mesh_instance.global_transform
+		var relative := root_inverse * _relative_transform(tree_root, mesh_instance)
 		var bounds := _transformed_bounds(mesh_instance.get_aabb(), relative)
 		for point in [bounds.position, bounds.end]:
 			if first:
@@ -63,6 +63,18 @@ func _tree_local_bounds(tree_root: Node, meshes: Array[MeshInstance3D]) -> AABB:
 				first = false
 			else:
 				result = result.expand(point)
+	return result
+
+func _relative_transform(root: Node, node: Node3D) -> Transform3D:
+	var chain: Array[Node3D] = []
+	var current: Node = node
+	while current != root and current != null:
+		if current is Node3D:
+			chain.push_front(current as Node3D)
+		current = current.get_parent()
+	var result := Transform3D.IDENTITY
+	for item in chain:
+		result = result * item.transform
 	return result
 
 func _repair_surface_materials(source_mesh: MeshInstance3D, target_mesh: MeshInstance3D) -> void:

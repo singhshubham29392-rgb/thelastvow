@@ -15,10 +15,20 @@ const AUDIO_REGISTRY := {
 	"heartbeat": "res://audio/dragon-studio-heartbeat-sound-372448.mp3",
 	"suspense": "res://audio/absolutesound-suspense-tension-514626.mp3",
 	"castle_gate_open": "res://audio/soundreality-large-metal-gate-door-knocking-544742.mp3",
+	"intro_1": "res://audio/voice/intro_1.mp3",
+	"intro_2": "res://audio/voice/intro_2.mp3",
+	"intro_3": "res://audio/voice/intro_3.mp3",
+	"intro_4": "res://audio/voice/intro_4.mp3",
+	"intro_5": "res://audio/voice/intro_5.mp3",
+	"intro_6": "res://audio/voice/intro_6.mp3",
+	"ending_theme": "res://audio/music/The-Last-Vow.mp3",
 }
 
 var _ambience_player: AudioStreamPlayer
 var _ambience_layers: Dictionary = {}
+var _looping_sfx: Dictionary = {}
+var _music_player: AudioStreamPlayer
+var _paused_by_game := false
 
 func _ready() -> void:
 	# Keep the project's authored buses available even on headless/audio-device fallback setups.
@@ -30,6 +40,41 @@ func _ready() -> void:
 	_ambience_player.name = "AmbiencePlayer"
 	_ambience_player.bus = "Ambience"
 	add_child(_ambience_player)
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "MusicPlayer"
+	_music_player.bus = "Music"
+	add_child(_music_player)
+
+func set_audio_paused(paused: bool) -> void:
+	_paused_by_game = paused
+	if is_instance_valid(_ambience_player):
+		_ambience_player.stream_paused = paused
+	if is_instance_valid(_music_player):
+		_music_player.stream_paused = paused
+	for layer in _ambience_layers.values():
+		if is_instance_valid(layer):
+			(layer as AudioStreamPlayer).stream_paused = paused
+	for player in _looping_sfx.values():
+		if is_instance_valid(player):
+			(player as AudioStreamPlayer).stream_paused = paused
+
+func play_music(key: String, loop: bool = false, fade_seconds: float = 1.0) -> void:
+	var stream := _get_stream(key)
+	if stream == null: return
+	if stream is AudioStreamMP3:
+		var configured := stream.duplicate() as AudioStreamMP3
+		configured.loop = loop
+		stream = configured
+	_music_player.stream = stream
+	_music_player.volume_db = -40.0
+	_music_player.play()
+	create_tween().tween_property(_music_player, "volume_db", 0.0, maxf(fade_seconds, 0.0))
+
+func stop_music(fade_seconds: float = 1.0) -> void:
+	if not _music_player.playing: return
+	var tween := create_tween()
+	tween.tween_property(_music_player, "volume_db", -40.0, maxf(fade_seconds, 0.0))
+	tween.tween_callback(_music_player.stop)
 
 func play_ambience(key: String, fade_seconds: float = 1.0) -> void:
 	var stream := _get_stream(key)
@@ -77,6 +122,42 @@ func play_ambience_layer(key: String, bus: String = "Ambience", volume_db: float
 	layer.play()
 	create_tween().tween_property(layer, "volume_db", volume_db, maxf(fade_seconds, 0.0))
 
+func set_ambience_layer_volume(key: String, volume_db: float) -> void:
+	if not _ambience_layers.has(key):
+		return
+	(_ambience_layers[key] as AudioStreamPlayer).volume_db = volume_db
+
+func set_ambience_layer_paused(key: String, paused: bool) -> void:
+	if _ambience_layers.has(key):
+		(_ambience_layers[key] as AudioStreamPlayer).stream_paused = paused
+
+func set_looping_sfx(key: String, playing: bool, volume_db: float = -10.0) -> void:
+	var player := _looping_sfx.get(key) as AudioStreamPlayer
+	if not playing:
+		if player != null:
+			player.stop()
+		return
+	if player != null and player.playing:
+		player.volume_db = volume_db
+		return
+	var stream := _get_stream(key)
+	if stream == null:
+		return
+	if player == null:
+		player = AudioStreamPlayer.new()
+		player.name = "LoopingSfx_%s" % key
+		player.bus = "SFX"
+		add_child(player)
+		_looping_sfx[key] = player
+	if stream is AudioStreamMP3:
+		var looping_copy := stream.duplicate() as AudioStreamMP3
+		looping_copy.loop = true
+		player.stream = looping_copy
+	else:
+		player.stream = stream
+	player.volume_db = volume_db
+	player.play()
+
 func stop_ambience_layer(key: String, fade_seconds: float = 1.0) -> void:
 	if not _ambience_layers.has(key):
 		return
@@ -101,16 +182,15 @@ func play_positional_sfx(key: String, world_position: Vector3, max_distance: flo
 	var stream := _get_stream(key)
 	if stream == null:
 		return
+	var scene := get_tree().current_scene
+	if scene == null:
+		return
 	var player := AudioStreamPlayer3D.new()
 	player.stream = stream
 	player.bus = "SFX"
 	player.max_distance = max_distance
-	player.global_position = world_position
-	var scene := get_tree().current_scene
-	if scene == null:
-		player.queue_free()
-		return
 	scene.add_child(player)
+	player.global_position = world_position
 	player.finished.connect(player.queue_free)
 	player.play()
 

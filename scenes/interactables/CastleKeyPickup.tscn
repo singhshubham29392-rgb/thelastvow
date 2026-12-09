@@ -24,7 +24,7 @@ position = Vector3(0, 1, 0)
 shape = SubResource("SphereShape3D_pickup")
 
 [node name="KeyVisual" type="Node3D" parent="."]
-position = Vector3(0, 0.42, 0)
+position = Vector3(0, 0.025, 0)
 scale = Vector3(0.13, 0.13, 0.13)
 
 [node name="KeyModel" parent="KeyVisual" instance=ExtResource("2_key")]

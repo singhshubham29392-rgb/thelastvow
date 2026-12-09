@@ -8,12 +8,19 @@ var current_chapter: String = "chapter_01"
 var current_ending: String = ""
 var session_started: bool = false
 var inventory: Dictionary = {}
+var unlocked_chapters: Array[String] = ["chapter_01"]
+var wake_intro_pending := false
 
 func start_new_game() -> void:
 	session_started = true
 	current_ending = ""
 	inventory.clear()
+	unlocked_chapters = ["chapter_01"]
 	set_chapter("chapter_01")
+
+func unlock_chapter(chapter_id: String) -> void:
+	if not unlocked_chapters.has(chapter_id):
+		unlocked_chapters.append(chapter_id)
 
 func set_chapter(chapter_id: String) -> void:
 	current_chapter = chapter_id

@@ -44,9 +44,8 @@ func _collect_meshes(node: Node, result: Array[MeshInstance3D]) -> void:
 func _combined_bounds(source: Node, meshes: Array[MeshInstance3D]) -> AABB:
 	var result := AABB()
 	var first := true
-	var source_inverse: Transform3D = source.global_transform.affine_inverse()
 	for mesh_instance in meshes:
-		var relative := source_inverse * mesh_instance.global_transform
+		var relative := _relative_transform(source, mesh_instance)
 		var bounds := _transformed_bounds(mesh_instance.get_aabb(), relative)
 		for point in [bounds.position, bounds.end]:
 			if first:
@@ -56,15 +55,36 @@ func _combined_bounds(source: Node, meshes: Array[MeshInstance3D]) -> AABB:
 				result = result.expand(point)
 	return result
 
+func _relative_transform(root: Node, node: Node3D) -> Transform3D:
+	var chain: Array[Node3D] = []
+	var current: Node = node
+	while current != root and current != null:
+		if current is Node3D:
+			chain.push_front(current as Node3D)
+		current = current.get_parent()
+	var result := Transform3D.IDENTITY
+	for item in chain:
+		result = result * item.transform
+	return result
+
 func _apply_materials(mesh_instance: MeshInstance3D) -> void:
 	if material_override != null:
 		mesh_instance.material_override = material_override
 		return
 	if not repair_foliage_materials:
 		return
+	if mesh_instance.mesh is ArrayMesh:
+		mesh_instance.mesh = (mesh_instance.mesh as ArrayMesh).duplicate(true)
 	for surface_index in mesh_instance.mesh.get_surface_count():
 		var source_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
 		if source_material == null:
+			var fallback := StandardMaterial3D.new()
+			fallback.resource_name = "RepairedFoliageSurface"
+			fallback.albedo_color = Color(0.26, 0.32, 0.20, 1.0)
+			fallback.roughness = 0.96
+			fallback.metallic = 0.0
+			fallback.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mesh_instance.set_surface_override_material(surface_index, fallback)
 			continue
 		var material := source_material.duplicate(true) as StandardMaterial3D
 		material.roughness = 0.9
@@ -75,6 +95,18 @@ func _apply_materials(mesh_instance: MeshInstance3D) -> void:
 		material.alpha_scissor_threshold = 0.35
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mesh_instance.set_surface_override_material(surface_index, material)
+	if mesh_instance.mesh is ArrayMesh:
+		var array_mesh := mesh_instance.mesh as ArrayMesh
+		if array_mesh.shadow_mesh != null:
+			var shadow := array_mesh.shadow_mesh.duplicate() as ArrayMesh
+			if shadow != null:
+				for surface_index in shadow.get_surface_count():
+					if shadow.surface_get_material(surface_index) == null:
+						var fallback_shadow := StandardMaterial3D.new()
+						fallback_shadow.albedo_color = Color(0.26, 0.32, 0.20, 1.0)
+						fallback_shadow.roughness = 1.0
+						shadow.surface_set_material(surface_index, fallback_shadow)
+				array_mesh.shadow_mesh = shadow
 
 func _add_floor_collision(dimensions: Vector3) -> void:
 	var body := StaticBody3D.new()

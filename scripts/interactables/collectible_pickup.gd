@@ -19,4 +19,5 @@ func interact(actor: Node) -> void:
 		GameManager.add_item(item_id)
 		if actor.has_method("_update_hud"):
 			actor._update_hud()
+	SaveManager.save_game()
 	queue_free()

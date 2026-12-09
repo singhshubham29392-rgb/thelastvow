@@ -25,3 +25,37 @@ The original project asset tree remains intact. Unity `Library/` cache data rema
 ## Known non-blocking import warning
 
 `MonkeyTeeth.blend` contains an embedded URI for `res://assets/textures/texture_diffuse.png`, while the preserved file is `res://assets/Textures/texture_diffuse.png`. Godot warns about this casing mismatch on editor scans. The asset is not needed for Chapter 1; its original source remains untouched.
+
+## First-person presentation gap
+
+- No compatible semi-realistic first-person hands and flashlight-in-hand model are currently integrated. The gameplay flashlight is a camera-mounted light and pickup; this supports the beam/toggle gameplay but has no visible held prop.
+- `res://assets/psx-first-person-arms-free-game-assets/arms_rig.glb` is present as a possible source, but it is PSX-styled and has not been used because it conflicts with the current forest art style. It requires a deliberate art decision before integration.
+- The Chapter 1 graphical captures in `res://tests/phase03_1_*.png` therefore show no visible hands or flashlight body. A matching rigged hands/flashlight asset or a custom first-person model is still needed.
+
+## Phase 03.2 art review
+
+- `res://assets/low_poly_tree_scene_free.glb` contains two usable textured green tree groups. They are now extracted and used as tall Chapter 1 canopy trees; the source demo also contains unrelated ground/water geometry and blank surfaces, which are deliberately excluded.
+- No dedicated low-poly fern, leaf litter, or moss patch scene was confirmed. `tree_with_ferns_and_moss.glb` is a very large combined scanned tree asset, not a modular forest-floor foliage kit. The generated grass/bush/soil assets remain available, but some captured ground areas still look sparse and need further art direction.
+- The source `Hohenzollern_Castle.blend` is a high-triangle asset. The current gate captures do not show a readable distant castle silhouette; optimize this source into a lightweight skyline mesh before relying on it behind the entrance.
+- The newly added `res://assets/Grass,+Mud,+and+Puddles.gltf` references missing image dependencies (the original GLTF is preserved): `res://assets/textures/mat1_c.comb.png`, `res://assets/textures/mat1_g.comb.png`, `res://assets/textures/mat1_n.jpg`, `res://assets/textures/mat1_r.jpg`, `res://assets/textures/mat0_c.jpg`, `res://assets/textures/mat0_g.comb.png`, `res://assets/textures/mat0_n.jpg`, and `res://assets/textures/mat0_r.jpg`. Its `Group2` geometry is usable with the project's existing mud texture resource, but its original maps are not repaired.
+- `res://assets/psx-first-person-arms-free-game-assets/arms_rig.glb` has 52 bones and 18 clips, but its visible poses produce detached forearms and it has no flashlight prop. It is not attached to the player camera. A style-matched hand and flashlight model is still required for a convincing first-person viewmodel.
+
+## Startup cinematic assets not found or not verified (2026-12-09)
+
+- **Resolved 2026-12-09:** the user imported a new `audio/voice/intro_4.mp3`; its SHA-256 now differs from `intro_3.mp3`. The timeline plays both clips in order. The supplied subtitle for intro 4 is displayed during the parcel beat. Audio has not been listened to acoustically.
+- A decorated wedding stage set was found at `res://assets/traditional_wedding_stage_decoration.glb` and is now used in the intro. A complete wedding hall interior, Hariom human character/model, parcel prop, voice recorder prop and wedding rings are still absent. No monster is presented as Hariom.
+- No verified scream or car-crash impact asset was found in the current named audio registry. Existing thunder, rain, suspense and wind are reused, and the crash is presented with camera/car motion rather than an unverified impact recording.
+- No verified mysterious figure model was found. The driving beat uses camera/headlight perspective and controlled car movement, with identity hidden; add a suitable source before depicting a figure.
+- No verified cinematic hand/flashlight viewmodel is added; Chapter 1 retains its existing functional pickup and camera-mounted flashlight.
+- Castle source import succeeds, but it is 461,176 triangles in one mesh and needs an optimized mobile background LOD/impostor before Android acceptance.
+- Android device screenshots, touch UI testing, sustained frame-time profiling, and normal-permission save-write testing have not been performed. The complete unskipped intro-to-Chapter-1 sequence was run headlessly; manual GUI menu-button testing remains.
+# Startup / cinematic gaps verified 2026-12-09
+
+- **Hariom human character:** none identified. Do not use the monster asset as Hariom. Use an approved human model or silhouette setup that preserves the mystery.
+- **Parcel and voice recorder props:** neither model is present in the inspected assets. The current intro frames the existing castle key on the available table; it does not show a parcel or recorder model.
+- **Wedding environment detail:** no wedding hall/decor kit, rings, flowers or wedding-photo prop was found. Current staged room uses the existing table/chairs and static bride; there is no Hariom actor.
+- **Dedicated scream/crash audio:** no verified scream or car-impact recording was identified. Do not claim these beats have their intended sound effects.
+- **Intro forest road environment:** the controlled car/headlight shot currently does not include a complete forest roadside set. Existing Chapter 1 forest assets are available but have not been assembled into a dedicated, lightweight intro driving stage.
+- **Voice and subtitle verification:** all six MP3 imports load. Intro 4 has a distinct imported file and the user-provided subtitle. The recordings have not been listened to for word-level subtitle synchronization.
+- **Mobile readiness:** castle source is 461,176 triangles. Android testing and performance measurements are missing; optimize before mobile deployment.
+- **Asset licensing:** creator/license attribution for the downloaded Driveway Gate Old package remains incomplete; verify source terms before distribution.

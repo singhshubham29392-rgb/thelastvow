@@ -78,4 +78,8 @@ func _on_exit_body_entered(body: Node3D) -> void:
 		return
 	_exit_sent = true
 	chapter_exit_triggered.emit()
+	GameManager.session_started = true
+	GameManager.set_chapter("chapter_02")
+	GameManager.unlock_chapter("chapter_02")
+	SaveManager.save_game()
 	SceneManager.change_to("res://scenes/chapters/chapter_02/chapter_02.tscn")
