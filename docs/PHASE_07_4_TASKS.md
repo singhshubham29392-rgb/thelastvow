@@ -6,8 +6,8 @@ Updated 2026-12-09. This checklist is the handoff source of truth for Module 01 
 
 - [x] Preserve `8fafaee` and verify `origin/main` was at the same commit at session start.
 - [x] Inspect the active worktree before edits; retain OpenCode/Codex modifications and user assets.
-- [ ] Stage only Phase 07.4 source, tests, export configuration, and documentation after validation.
-- [ ] Commit a focused Phase 07.4 change set and push only after final checks.
+- [x] Stage only Phase 07.4 source, tests, export configuration, and documentation after validation; unrelated assets/logs were left unstaged.
+- [x] Commit and push focused Phase 07.4 commit `d8d2667` to `origin/main`.
 
 ## Expansion and gameplay
 
