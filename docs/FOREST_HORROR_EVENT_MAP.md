@@ -1,12 +1,12 @@
-# Chapter 1 Forest Horror Event Map
+﻿# Chapter 1 Forest Horror Event Map
 
 Last updated: 2026-12-09
 
 ## Coordinate source and coverage
 
-The live Chapter 1 level spans **250 m × 250 m** in X/Z: `[-125, 125]` on each axis. Its modeled road runs from the crash area near Z=+96 to the castle gate at Z=-111. Horror coordinates are generated from the actual `_road_center_x()` and `_terrain_height()` functions in `scripts/chapters/chapter_01/chapter_01_level.gd`; this table was emitted by the Chapter 1 runtime validation, rounded to 1 cm. Terrain Y is the trigger center, usually the terrain sample plus 0.8 m. Crash, key, gate and entrance trigger centers use their existing prop positions.
+The live Chapter 1 level spans **250 m Ã— 250 m** in X/Z: `[-125, 125]` on each axis. Its modeled road runs from the crash area near Z=+96 to the castle gate at Z=-111. Horror coordinates are generated from the actual `_road_center_x()` and `_terrain_height()` functions in `scripts/chapters/chapter_01/chapter_01_level.gd`; this table was emitted by the Chapter 1 runtime validation, rounded to 1 cm. Terrain Y is the trigger center, usually the terrain sample plus 0.8 m. Crash, key, gate and entrance trigger centers use their existing prop positions.
 
-The main road curve is `54*sin((112-z)*0.046) + 8.5*sin((112-z)*0.118)`, with the existing smooth attenuation below Z=-70. All triggers stay inside the existing world walls. The table includes **34 potential anchors**, each backed by a lightweight `Area3D` sphere. The director does no per-anchor frame polling: areas notify it only when Khushi enters a trigger, and one route monitor samples movement every 0.65 seconds.
+The main road curve is `54*sin((112-z)*0.046) + 8.5*sin((112-z)*0.118)`, with the existing smooth attenuation below Z=-70. All triggers stay inside the existing world walls. The table includes **58 potential anchors**, each backed by a lightweight `Area3D` sphere. The director does no per-anchor frame polling: areas notify it only when Khushi enters a trigger, and one route monitor samples movement every 0.65 seconds.
 
 | ID | Region | X | Y | Z |
 |---|---|---:|---:|---:|
@@ -59,10 +59,10 @@ The existing level does not have separately modeled alternate road splines or ha
 
 ## Event library and pacing
 
-`scripts/horror/horror_director.gd` currently defines **42 distinct cue IDs** in its weighted pools: accident cues, road and forest sounds, visible figures, wrong-turn/side-region events, dead-end returns, backtracking, castle approach, lightning reveal, flashlight disturbance and short ambience reduction. The cues use registered `AudioManager` keys and the imported creature model only for short, dark 3D appearances.
+`scripts/horror/horror_director.gd` currently defines **51 distinct cue IDs** in its weighted pools (plus one runtime castle-key figure): 31 sound, 6 apparition, 4 silence, 3 lightning, 3 crossing, 2 flashlight, 1 jumpscare and 1 car-horn cue. They cover accident cues, road and forest sounds, visible figures, wrong-turn/side-region events, dead-end returns, backtracking, castle approach, lightning reveal, flashlight disturbance and short ambience reduction. These cue IDs are separate from the 58 spatial anchors and do not represent 51 unique bespoke animated scenes.
 
 - Zone-entry opportunities are probabilistic; a region does not always play an event.
-- Random roaming selects only nearby anchors within 38 m. Subtle events use approximately 24–56 seconds of global recovery; strong visual events also have a 90–180 second cooldown. Anchor cooldowns are 95 seconds by default and regions recover over 24–54 seconds.
+- Random roaming selects only nearby anchors within 38 m. Subtle events use approximately 24â€“56 seconds of global recovery; strong visual events also have a 90â€“180 second cooldown. Anchor cooldowns are 95 seconds by default and regions recover over 24â€“54 seconds.
 - One figure may be visible at a time. Positional SFX are capped at six active players. The imported creature is preloaded while the startup cover is still displayed, then reused as a single pooled actor.
 - Visual events require a camera view and line of sight. Candidate points are checked against a capsule-sized collision query before showing the model. No player camera rotation or damage is applied.
 - The main road uses footfalls, leaves, owl/howl/growl cues, occasional crossings and silence. Deep/wrong-turn regions weight stronger cues. Empty intervals remain possible.
@@ -71,17 +71,18 @@ The existing level does not have separately modeled alternate road splines or ha
 
 ## Existing visual and audio resources
 
-- Figure source: `res://assets/monster+insects.fbx`. Godot import validation found 55 mesh nodes, one `Skeleton3D`, 120,666 triangles and **no imported animation clips**. The event code therefore animates the brief road crossing with a transform and otherwise uses a short still silhouette; it does not claim imported character animation.
-- Figure appearance: instance-only near-black, unshaded material overrides, shadows disabled, 2.55 m normalized height, brief visibility, and no collision body. No source asset is changed. The face and original textures are not shown clearly; the figure is not identified as Hariom.
+- Stalker source: `res://assets/animations/Zombie Idle.fbx` plus `res://resources/enemies/zombie_animation_library.tres`. This 14,934-triangle rig uses ten compatible clips; visible crossing/chase/ambush actions are routed to the one `ForestStalker` `CharacterBody3D`, which moves through the existing coarse navigation region and retains its attack/collision logic. It is not teleported to event anchors.
+- `res://assets/monster+insects.fbx` is still imported as a 120,666-triangle fallback visual with no clips. It is not the active moving stalker and must not be described as an animated monster.
+- Ambient watcher figures use the rigged zombie animation source and a short view-bound traversal; the dark material is applied per instance, with no new source asset edits. The figure is not identified as Hariom.
 - Spatial audio uses existing `AudioManager` streams: `forest_footsteps`, `leaves`, `owl`, `wolf_howl`, `monster_growl`, `thunderstorm`, `heartbeat`, and the ambience/wind/rain layers. Player audio levels remain governed by existing buses.
 - The short-silence cue reduces night ambience and wind while leaving a quiet rain bed, then restores the original Chapter 1 layer levels over about two seconds.
 - Lightning is a single short, shadowless OmniLight reveal, disabled by Reduced Flashes. No volumetric fog or particle burst is added.
 
 ## Developer validation
 
-In the Godot editor, enable **Settings → Developer: forest horror debug**. The in-game overlay shows anchor count, nearest anchor, fear, off-road/backtrack state, last cue and cooldowns; translucent spheres show anchor radii. F7 hides/shows the debug display and F8 requests a nearby cue. `HorrorDirector.set_debug_seed(seed)` fixes random selection; `debug_trigger_event(cue_id)` requests a named cue, and `debug_test_wrong_turn()` requests the wrong-turn pool. These controls require the editor feature flag and the debug preference, so they are inert in release builds.
+In the Godot editor, enable **Settings â†’ Developer: forest horror debug**. The in-game overlay shows anchor count, nearest anchor, fear, off-road/backtrack state, last cue and cooldowns; translucent spheres show anchor radii. F7 hides/shows the debug display and F8 requests a nearby cue. `HorrorDirector.set_debug_seed(seed)` fixes random selection; `debug_trigger_event(cue_id)` requests a named cue, and `debug_test_wrong_turn()` requests the wrong-turn pool. These controls require the editor feature flag and the debug preference, so they are inert in release builds.
 
-Automated Chapter 1 validation verifies the 34 Area3D zones, unique cue IDs, registered audio keys, imported FBX geometry, actual anchor coordinates, key pickup story flag, gate integration, road collision and existing progression. This test and the gate/player/mobile/intro regression scenes passed headlessly; those assertions do not validate Android performance.
+Automated Chapter 1 validation verifies the current 58 Area3D zones, unique cue IDs, registered audio keys, imported FBX geometry, actual anchor coordinates, key pickup story flag, gate integration, road collision and existing progression. This test and the gate/player/mobile/intro regression scenes passed headlessly; those assertions do not validate Android performance.
 
 ## Graphical captures and desktop measurements
 
@@ -103,7 +104,7 @@ The D3D12 Forward Mobile renderer was exercised at 1152 x 648 on an NVIDIA RTX 3
 
 The incorrect-route capture shows the imported model figure, but its dark material and dense grass make it hard to read in a still. Event placement and animation require further art review; the model has no imported clips. The HUD frame is a Windows preview, not a phone capture.
 
-`tests/chapter_01_perf_sample.tscn` reported 723,322 average primitives, 226 draw calls and 57.3 FPS on the road view, and 733,464 primitives, 115 draw calls and 60.0 FPS at the gate. Low/Medium/High samples each reported about 733k primitives and 114–115 draw calls at 60 FPS. Low set 0.78 render scale, 70 rain particles and 36 m shadow distance. The scene contained 2,536 tree instances, 96,695 detail instances, 228 `MeshInstance3D`s and 163 `MultiMeshInstance3D`s; texture memory was 245 MB and video memory 2,885 MB. The same probe printed a 60.51 ms high-preset process monitor; this does not support a stable-CPU-frame claim even though the FPS counter remained at 60. No comparable pre-change sample was available, and these desktop numbers do not predict Android performance.
+`tests/chapter_01_perf_sample.tscn` reported 723,322 average primitives, 226 draw calls and 57.3 FPS on the road view, and 733,464 primitives, 115 draw calls and 60.0 FPS at the gate. Low/Medium/High samples each reported about 733k primitives and 114â€“115 draw calls at 60 FPS. Low set 0.78 render scale, 70 rain particles and 36 m shadow distance. The scene contained 2,536 tree instances, 96,695 detail instances, 228 `MeshInstance3D`s and 163 `MultiMeshInstance3D`s; texture memory was 245 MB and video memory 2,885 MB. The same probe printed a 60.51 ms high-preset process monitor; this does not support a stable-CPU-frame claim even though the FPS counter remained at 60. No comparable pre-change sample was available, and these desktop numbers do not predict Android performance.
 
 ## Android artifact and test result
 
@@ -112,13 +113,25 @@ The incorrect-route capture shows the imported model figure, but its dark materi
 ## Known limitations
 
 - No authored alternate trail meshes exist; the wrong-turn system responds to the navigable off-road forest and boundaries.
-- The creature FBX contains no animation clips, and there is no separate face-only asset. The figure can fail its safety checks in dense collision geometry; its audio cue still plays.
+- `assets/monster+insects.fbx` contains no animation clips, and there is no separate face-only asset. Ambient figures no longer use it: they instance the animated Mixamo `Zombie Idle.fbx` rig and the ten-clip library, then walk/run/crawl and move. The static FBX is retained only as a fallback if that rig cannot load. An apparition can still fail its spawn-clearance checks in dense collision geometry; its audio cue still plays.
 - No verified scream, crying, whisper, breathing, branch-crack, car-horn or jumpscare-stinger recording exists. Existing leaves/footsteps/growls are used as suitable cues. No replacement voice/audio has been fabricated.
 - The `.fbx` package's license/credit file was not found in the asset audit; verify its licensing before release.
 - Graphical key/gate frames were captured, but the mobile/Android rendering and actual phone frame rate still require device testing.
 
 ## Phase 07 audio addendum
 
-The existing 34 spatial anchors now draw from the extended `AudioManager` registry: rare horn at the wreck, branch sounds, crying/whispers, breath stingers, screams, demonic laughter and randomized jumpscare stingers. These keep the existing event IDs, save flags and cooldowns. The stalker uses actor-attached positional locomotion and breathing loops plus animation-timed growl/roar strike cues. See `HORROR_AUDIO_MAP.md` for per-file source paths, duration, credits and license listing.
+The existing 58 spatial anchors now draw from the extended `AudioManager` registry: rare horn at the wreck, branch sounds, crying/whispers, breath stingers, screams, demonic laughter and randomized jumpscare stingers. These keep the existing event IDs, save flags and cooldowns. The stalker uses actor-attached positional locomotion and breathing loops plus animation-timed growl/roar strike cues. See `HORROR_AUDIO_MAP.md` for per-file source paths, duration, credits and license listing.
 
 Audio manager integration and six existing gameplay regressions passed. `builds/android/TheLastVow_Phase07_AdvancedHorrorAudio.apk` exports separately and passes v2/v3 signature verification. No ADB device was connected; audio loudness, subjective sound design and phone performance require manual device review. The current female breath recording and missing body-impact/foot-contact event assets are limitations.
+
+## Phase 07.3 route beats and crash radio (2026-12-09)
+
+- Five unique saved road beats are attached to the actual generated anchors `road_02` (ambush), `road_04` (crossing), `road_07` (crossing), `road_10` (crossing), and `road_12` (chase request). They use the existing active stalker and do not create another monster actor. The actor must be active, in range, and the player must have the flashlight; otherwise the encounter is not marked complete.
+- The `crash_radio_quarantine_warning` one-time event plays at the dashboard after the wake/control transition, using the emergency recording, FM static, synchronized full-length subtitle, ambience duck, short silence and distant roar. Radio playback blocks unrelated major horror events and is paused with gameplay.
+- Current runtime checks confirm radio integration and Chapter 1 spawn of 58 anchors. Exact event statistics, all beats completing on one uninterrupted route, human-rated scare quality, three-route timing, latest Android frame rate, and phone visuals are not measured here.
+
+## Module 1 animated-apparition and hiding addendum
+
+- The frozen-figure defect is fixed. `HorrorDirector._spawn_apparition` now uses `assets/animations/Zombie Idle.fbx` plus `resources/enemies/zombie_animation_library.tres`, with the existing near-black silhouette material and mobile visibility limits. `still` figures animate and step forward; `crossing` figures run across the road; `close`/`jumpscare` figures cover the final metres quickly. The static 120,666-triangle FBX is only a last-resort fallback.
+- Crouching now hides. Visual detection falls from 15 m to 6.5 m, and a chase breaks into search when the player stays crouched, out of line of sight and more than 5 m away for 1.35 s. Sprinting still raises detection to 23 m. This adds an escape route without changing the existing flashlight stun or gate-threshold retreat.
+- `tests/module1_monster_behavior_test.tscn` passes 17/17 checks (animated watcher clip/motion/despawn, 15 m → 6.5 m crouch range, chase→search, live navigation/animation/skeleton motion, real 100 → 82 attack damage). The content guard reports 51 authored cues, 19 authored visual beats, 31 sound cues, 9 strong cues and 58 chapter anchors.

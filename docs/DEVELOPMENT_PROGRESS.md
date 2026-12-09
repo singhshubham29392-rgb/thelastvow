@@ -1,4 +1,4 @@
-# Development progress
+﻿# Development progress
 
 ## Phase 01.1 status: COMPLETE
 
@@ -35,7 +35,7 @@ Android touch controls still need device testing. The full six-chapter build and
 
 Godot 4.7.2 is installed at the path listed in the Phase 03 request. F5 now launches `res://scenes/chapters/chapter_01/chapter_01.tscn`; `PlayerTest.tscn` remains available for technical checks. The extracted entrance FBX is integrated and its headless integration test passes. This environment reports unrelated `user://logs` and root-certificate-store errors. Android hardware testing has not been performed.
 
-## Chapter 1 gameplay stabilization — Phase 1
+## Chapter 1 gameplay stabilization â€” Phase 1
 
 - Corrected the goal sequence so distance to the gate cannot bypass the flashlight, medical kit, or key objectives.
 - Moved the flashlight to the wreck roof and placed the key beside the wreck. No medical kit source model exists in the asset tree, so `MedicalKitPickup.tscn` provides a small Godot-native pickup using the existing generic ray interaction.
@@ -72,7 +72,7 @@ Godot 4.7.2 is installed at the path listed in the Phase 03 request. F5 now laun
 
 Inspect the eight `tests/phase03_1_*.png` captures before further art decisions. Next, select or create semi-realistic first-person hands and a flashlight model, then do an Android device performance/touch-input pass before expanding Chapter 1 story content.
 
-## Phase 03.2 continuation — green tree asset integration (2026-12-08)
+## Phase 03.2 continuation â€” green tree asset integration (2026-12-08)
 
 - Audited the imported foliage demo geometry and materials. `low_poly_tree_scene_free.glb` contains two usable green Bark/Leaves tree groups (`Bark_001_2669`, `Bark_2671`) with actual leaf textures; the surrounding demo ground/water objects and blank surfaces are not used.
 - Chapter 1 now extracts these groups as 13 m trees, preserves their textures with a restrained night tint, and distributes 210 instances of each variant across the full playable forest map after road/pickup/gate clearance filtering. Leaves and trunks are batched (four MultiMesh draws total); simple trunk colliders use the corrected sampled-terrain trunk-base placement.
@@ -96,7 +96,7 @@ Inspect the eight `tests/phase03_1_*.png` captures before further art decisions.
 - `tests/phase03_2_wreck_key_car.png`
 - `tests/phase03_2_road_mud_closeup.png`
 
-The supplied Phase 03.2 brief was truncated after the word “Dist” in the crash-scene section. Work above follows the complete visible requirements; no missing tail requirements were inferred.
+The supplied Phase 03.2 brief was truncated after the word â€œDistâ€ in the crash-scene section. Work above follows the complete visible requirements; no missing tail requirements were inferred.
 
 ## Chapter 1 startup grass visibility fix (2026-12-08)
 
@@ -118,15 +118,15 @@ The supplied Phase 03.2 brief was truncated after the word “Dist” in the cra
 ## Chapter 1 long-grass density increase (2026-12-08)
 
 - Increased the same `Grass_Reeds_LOD0_Grass_Reeds_0` scatter from 43,916 to 89,682 grounded instances across the map; no alternate grass mesh was added. The road uses the same mesh with dense side coverage and a narrow muddy/gravel guide line. Grass cells are built before player control and fade by distance.
-- Rechecked grass/water/4K filenames and image dimensions. `grass.glb`'s four `grass_0..3.png` maps and `grass_patches` maps are 1024×1024. No matching 4K grass texture was found. The 4K images named `House_Diffuse_4k.png` and `House_Normal_4k.png` are house textures and were not assigned to vegetation. The existing Grass/Mud/Puddles GLTF still has the previously documented missing external images.
+- Rechecked grass/water/4K filenames and image dimensions. `grass.glb`'s four `grass_0..3.png` maps and `grass_patches` maps are 1024Ã—1024. No matching 4K grass texture was found. The 4K images named `House_Diffuse_4k.png` and `House_Normal_4k.png` are house textures and were not assigned to vegetation. The existing Grass/Mud/Puddles GLTF still has the previously documented missing external images.
 - Runtime test passed with the 70,000+ grass-instance assertion, original grass texture check, map cell coverage, tree collisions, road walkability and progression checks. D3D12 Forward Mobile captures were rerun and inspected at spawn, mid-road, and road/mud close-up; all capture frames saved.
 - The denser scene has not been profiled on Android hardware. The 4K texture request cannot be fulfilled from the currently present grass assets; use the existing correctly mapped 1K grass material until the specific 4K grass/water files are added or identified.
 
 ## Grass quality selection and scale correction (2026-12-08)
 
 - Replaced the narrow reed mesh with the broader leaf clump shown in the user's reference: `res://assets/grass_patches.glb`, mesh `grasspatch2_grass1_0`. The original imported albedo, specular/gloss, and normal maps are retained and configured for rough, alpha-cutout vegetation; albedo tint is green-balanced.
-- Kept the full-map density at 89,666 instances but corrected the previous oversized per-instance scale. Terrain clumps now use 0.56–0.88 scale plus 1.15–1.65 height factor; road clumps use 0.48–0.78 scale. A 2.2 m clear radius around the start camera prevents blades from filling the first-person view.
-- Headless runtime regression passed after the mesh change. D3D12 screenshots were regenerated and inspected; the reference grass shape is visible across the start, forest and muddy road without blocking the camera. The current maps remain 1024×1024; no matching 4K grass/water map exists in the project assets.
+- Kept the full-map density at 89,666 instances but corrected the previous oversized per-instance scale. Terrain clumps now use 0.56â€“0.88 scale plus 1.15â€“1.65 height factor; road clumps use 0.48â€“0.78 scale. A 2.2 m clear radius around the start camera prevents blades from filling the first-person view.
+- Headless runtime regression passed after the mesh change. D3D12 screenshots were regenerated and inspected; the reference grass shape is visible across the start, forest and muddy road without blocking the camera. The current maps remain 1024Ã—1024; no matching 4K grass/water map exists in the project assets.
 
 ## Complete Startup and Cinematic Intro (2026-12-09)
 
@@ -157,7 +157,7 @@ The supplied Phase 03.2 brief was truncated after the word “Dist” in the cra
 
 - The Main Menu Settings panel now groups joystick/action size, touch look sensitivity, control opacity, dead zone, vertical inversion, sprint behavior and crouch behavior under a clear **Touch Controls** heading. Its values save through SettingsManager and can be restored independently from the other game settings.
 - The in-game pause panel now includes **Touch Control Settings**, so the player can pause a running chapter and adjust those same controls without returning to the main menu. Updates apply when gameplay resumes.
-- Added Windows desktop preview captures for the in-game controls panel, flashlight, interaction prompt, inventory, pause and touch settings. Actual Chapter 1 forest captures and PlayerTest layout captures are under `tests/mobile_screenshots/` at 1280×720, 1920×1080 and 2400×1080; these were visually inspected at 1280×720.
+- Added Windows desktop preview captures for the in-game controls panel, flashlight, interaction prompt, inventory, pause and touch settings. Actual Chapter 1 forest captures and PlayerTest layout captures are under `tests/mobile_screenshots/` at 1280Ã—720, 1920Ã—1080 and 2400Ã—1080; these were visually inspected at 1280Ã—720.
 - The runtime test verifies that opening the pause settings and changing the joystick slider updates the persistent SettingsManager preference. The touch runtime regression and Chapter 1 capture passed using Godot 4.7.2, D3D12 Forward Mobile on the RTX 3050. This is desktop emulation; no phone, Android export or Android FPS test was performed.
 
 ### Android touchscreen layout and installable build (2026-12-09)
@@ -191,15 +191,15 @@ The supplied Phase 03.2 brief was truncated after the word “Dist” in the cra
 
 ### Android phone performance and touch layout correction (2026-12-09)
 
-## Phase 07 — Animated Chapter 1 stalker (2026-12-09)
+## Phase 07 â€” Animated Chapter 1 stalker (2026-12-09)
 
 - Audited every FBX in `assets/animations`. All ten imported successfully with the same 72-bone Mixamo hierarchy, 53 animation tracks, one mesh and 14,934 triangles. Source durations, aliases and license limitation are recorded in `PHASE_07_MONSTER_AI.md`.
 - Created `resources/enemies/zombie_animation_library.tres` by validating and compiling all ten clips. Chapter 1 uses a single imported zombie rig, avoiding nine duplicate character meshes/textures at runtime. No imported animation asset or original source file was overwritten.
-- Added `scenes/enemies/ForestStalker.tscn` and `scripts/enemies/forest_stalker.gd`: a hidden, delayed, single-instance patrol/stalk/alert/chase/search/attack/stun/retreat/death state machine, using a sampled-terrain 28 × 28 NavigationRegion and the existing player, HorrorDirector, AudioManager, inventory and castle gate systems.
+- Added `scenes/enemies/ForestStalker.tscn` and `scripts/enemies/forest_stalker.gd`: a hidden, delayed, single-instance patrol/stalk/alert/chase/search/attack/stun/retreat/death state machine, using a sampled-terrain 28 Ã— 28 NavigationRegion and the existing player, HorrorDirector, AudioManager, inventory and castle gate systems.
 - Both attacks apply damage at distinct animation hit timings and require range plus line of sight. Existing sprint/crouch/footstep noise and flashlight aim affect detection. A chase growl is positional and rate-limited; key/objective/gate and Chapter 2 logic remain owned by their existing systems.
 - Player health now handles lethal damage with a touch-capable checkpoint retry overlay. The active monster retreats on player death and gate opening. Low horror intensity narrows detection and reduces attack damage; no combat weapon was added.
 - `phase07_enemy_integration_test.tscn` passed both timing windows, early-hit prevention, medical-kit use, death UI and retreat. `chapter_01_runtime_validation.tscn` passed with the new navigation path check. Player, multitouch, castle entrance and HouseGate tests passed.
-- Rendered and inspected four actual Windows D3D12 Forward Mobile frames at 1280 × 720 (`tests/phase07_screenshots/stalker_idle.png`, `stalker_walk.png`, `stalker_run.png`, `stalker_attack_secondary.png`). The imported model orientation was corrected after the first capture showed its back; the recaptured set shows the face and distinct animation poses.
+- Rendered and inspected four actual Windows D3D12 Forward Mobile frames at 1280 Ã— 720 (`tests/phase07_screenshots/stalker_idle.png`, `stalker_walk.png`, `stalker_run.png`, `stalker_attack_secondary.png`). The imported model orientation was corrected after the first capture showed its back; the recaptured set shows the face and distinct animation poses.
 - Exported `builds/android/TheLastVow_Phase07_MonsterTest.apk` (407,115,121 bytes); APK v2/v3 signature verification passed. Manifest inspection confirms package `com.shubham.thelastvow.mobiletest`, THE LAST VOW label, Game category, and user-landscape orientation. No ADB devices are connected, so installation, phone play, Android touch/chase behavior and FPS remain untested.
 - The host still prints the Windows certificate-store warning; earlier texture case-casing and external editor-settings write warnings are recorded separately. Asset source-license attribution is unknown. See `PHASE_07_MONSTER_AI.md` for precise limits.
 
@@ -223,3 +223,25 @@ The supplied Phase 03.2 brief was truncated after the word “Dist” in the cra
 #### Post-audio desktop performance sample
 
 A second actual D3D12 Forward Mobile Chapter 1 run at 1152x648 on the RTX 3050 Laptop GPU included the active stalker audio loops. The dormant sample averaged 49.1 FPS, 4.54 ms process, 1.02 ms physics, 140,351 visible primitives, 96 draw calls, 217 render objects, 265,744,384 texture bytes and 3,041,521,664 video-memory bytes. The active chase sample averaged 60.0 FPS, 2.97 ms process, 1.86 ms physics, 143,586 visible primitives, 96 draw calls, 219 render objects and the same texture/video memory totals. Compared with the pre-audio active chase sample (3.35 ms process / 1.01 ms physics, same draw calls/geometry/memory), physics time rose by 0.85 ms in this one run while average FPS and draw calls were unchanged. Timing varies per run and does not establish Android performance or a statistically reliable regression. Full output is in `tests/phase07_perf_audio.log`.
+
+## Phase 07.3 and crashed-car radio follow-up (2026-12-09)
+
+- Added `CrashRadio.tscn` at the wreck dashboard using the original `res://audio/emergency_audio.mp3` (32.55 s) and existing `res://audio/freesound_community-fm-radio-static-82334.mp3` (6.82 s). The one-time `crash_radio_quarantine_warning` event adds a Radio bus high/low-pass voice filter routed to SFX, positional attenuation, the requested subtitle, transient ambience ducking, end static, silence, and a distant roar. Optional interaction reports â€œRadio â€” Signal Lostâ€ and plays only a short static cue. Checkpoint save preserves the event flag.
+- The automatic dialogue is armed after player control returns, then starts after approximately four seconds or when Khushi approaches the car. The subtitle follows the full stream duration; phoneme/line timing was not manually authored. No separate broken-radio take was found. The imported wreck has no separable headlight light, so headlight flicker is unsupported.
+- Fixed the stalker visible-motion state so locomotion animation follows actual movement, and made it hide/deactivate beyond its activation range instead of remaining a stationary visible figure. Moving road encounters now route through the single animated, collidable stalker. Five saved main-road beats are wired at `road_02`, `road_04`, `road_07`, `road_10`, and `road_12`.
+- Fresh installs and Reset Settings now select the `high` setting displayed as Extreme; an existing player's persisted horror selection is retained.
+- Passed `crash_radio_integration_test`, `phase07_enemy_integration_test`, `chapter_01_runtime_validation`, `player_system_runtime_test`, and `mobile_controls_runtime_test` headlessly. The radio test verified import/path, 32.55 s stream, bus/filter routing, playback/subtitle, save flag, pause/resume, end/static/roar and no replay. Chapter test reported 58 live anchors; stalker module test log confirms animated motion/navigation/damage.
+- Godot emitted host environment warnings for unwritable `user://logs` and unavailable Windows certificate store. Some runs also reported ObjectDB/resource instances at teardown; tests exited successfully. These host warnings are not resolved by suppressing them.
+- The three requested end-to-end route playthroughs, 15-minute pacing/event-count acceptance, new event video/screenshots and physical phone test are still pending. Android export and APK signature/manifest inspection are now complete. Do not mark Phase 07.3 complete on the current automated results.
+- `emergency_audio.mp3` source/rights remain unknown despite the user's direction to use it; confirm ownership/licensing before public distribution. It is now excluded from both Android and Windows export presets; distribution builds use the CrashRadio static + subtitle fallback.
+- Exported `builds/android/TheLastVow_Phase07_3_ExtremeHorror.apk` (410,719,538 bytes); Godot completed export and v2/v3 signature verification passed. `aapt2 xmltree` parsed the package `com.shubham.thelastvow.mobiletest`, min API 24, target API 36, app category 1 and `screenOrientation=11` (user landscape). Legacy `aapt dump badging` could not parse optional `android:required="false"` attributes from the Godot template; test installation is still required. `adb devices -l` reported no device.
+
+## Module 1 completion pass (2026-12-09)
+- Fixed the reported "monster appears but does nothing" defect. Root cause: HorrorDirector ambient apparitions instantiated `assets/monster+insects.fbx`, which has one skeleton, 120,666 triangles and **no animation clips**, so every watcher/crossing/lightning figure froze. Apparitions now instance the animated Mixamo rig and `resources/enemies/zombie_animation_library.tres`, play walk/run/crawl, and visibly step, cross or close distance before leaving. The static FBX remains a fallback only.
+- Added real escalation to the live stalker: a throttled hunt timer commits to a chase instead of trailing forever; intensity scales speed, detection and damage. Added crouch-cover hiding: 15 m â†’ 6.5 m visual detection and a chaseâ†’search break after 1.35 s of crouched separation out of line of sight. Existing flashlight stun and gate-retreat escapes remain.
+- Confirmed the required systems in the actual project: Low/Standard/Extreme horror presets, Low/Medium/High graphics presets, Game Over + checkpoint retry, medical kit/damage, castle-key event, key-gated castle entrance and Chapter 2 transition, crash radio with subtitle, Android touch controls, menu/startup/intro, 58 chapter horror anchors and 51 authored cues.
+- `tests/module1_monster_behavior_test.tscn` passed 17/17 checks: animated watcher clip/library/motion/despawn, 6.5 m crouch detection, chaseâ†’search, live stalker navigation, AnimationTree locomotion, skeleton pose advancement and a real 100 â†’ 82 attack.
+- `tests/module1_distribution_test.tscn` passed: export boundary, development radio stream, ending-song separation, Chapter 2 destination and content budget (51 cues, 19 authored visual beats, 31 sound cues).
+- Existing regressions re-ran and passed: `phase07_enemy_integration_test` (15), `crash_radio_integration_test` (17), `player_system_runtime_test`, `mobile_controls_runtime_test`, `castle_entrance_gate_runtime_test`, and `chapter_01_runtime_validation` (full chapter build, objective order, gate, collision, vegetation, stalker/nav).
+- Added a Windows Desktop export preset and excluded the unverified recording from both public presets. Build artifacts, hashes and remaining device/acceptance limits are recorded in `docs/MODULE_01_FINAL_REPORT.md`.
+- Still not machine-verifiable here: three human 15-minute route playthroughs, subjective scare pacing/audio mix, physical Android installation/touch/FPS, and asset/authorship licenses. These are not claimed as passed.
