@@ -21,7 +21,7 @@ This report records only results that were actually produced on this machine. It
 
 ### Stalker escalation and hiding
 
-- `scripts/enemies/forest_stalker.gd` adds a throttled hunt timer (42–68 s at Standard) that commits to a real chase instead of only trailing the player. Intensity scales speed (0.88/1.0/1.12), detection and damage.
+- `scripts/enemies/forest_stalker.gd` adds a throttled hunt timer (42“68 s at Standard) that commits to a real chase instead of only trailing the player. Intensity scales speed (0.88/1.0/1.12), detection and damage.
 - Crouching is now a real escape mechanic: visual detection falls from 15 m standing to 6.5 m crouched (23 m sprinting).
 - During a chase, 1.35 s of crouched, out-of-line-of-sight separation beyond 5 m breaks the lock: the stalker routes to the last seen point and enters search.
 - Existing flashlight stun and gate-threshold retreat remain available, giving three escapes: hide, blind, cross.
@@ -32,7 +32,7 @@ Commands were run headlessly against the real project. Godot exits with code 1 o
 
 | Test | Result |
 | --- | --- |
-| `tests/module1_monster_behavior_test.tscn` | **PASS 17/17**, `MODULE1_MONSTER_BEHAVIOR_PASS` |
+| `tests/module1_monster_behavior_test.tscn` | **PASS 20/20**, `MODULE1_MONSTER_BEHAVIOR_PASS` |
 | `tests/module1_distribution_test.tscn` | **PASS 9/9**, `MODULE1_DISTRIBUTION_PASS` |
 | `tests/phase07_enemy_integration_test.tscn` | **PASS 15**, `PHASE07_ENEMY_INTEGRATION_PASS` |
 | `tests/crash_radio_integration_test.tscn` | **PASS 17**, `CRASH_RADIO_INTEGRATION_PASS` |
@@ -51,7 +51,8 @@ The monster behavior test proves, in the running chapter:
 - standing detection is 15 m, crouch detection is 6.5 m;
 - a brief break in line of sight does not end a chase, but crouched separation does (chase → search);
 - the live stalker navigates (moved 0.59 m in the test window), the AnimationTree drives a locomotion clip and the skeleton pose advances frame by frame;
-- an attack lands real damage: 100 → 82 health.
+- an attack lands real damage: 100 → 82 health;
+- a scripted road beat hands a crossing to the existing actor without creating another monster, keeps its collision active and plays `run`.
 
 The existing enemy test additionally proves synced attack hit frames, medical-kit healing, death screen plus retry UI and enemy disengagement on death.
 
@@ -60,7 +61,7 @@ The existing enemy test additionally proves synced attack hit frames, medical-ki
 `chapter_01_runtime_validation` reports:
 
 - 58 live horror anchors across the sampled 250 m forest;
-- a 28 × 28 navigation grid with 6 patrol nodes and the active stalker initialized;
+- a 28 Ã— 28 navigation grid with 6 patrol nodes and the active stalker initialized;
 - terrain/player grounding, wreck pickup order, key-gated entrance, collision barriers and instanced vegetation;
 - 172/172, 210/210 and similar tree-collision batches, 89,666 visible grass instances, 36 fallen branches.
 
@@ -108,73 +109,4 @@ No release keystore is configured in the project or editor settings. Creating/su
 
 ### Audio boundary
 
-`audio/emergency_audio.mp3` remains in the development project because the user directed its use, but it is excluded from both public presets:
-
-- removed from the Android `export_files` list;
-- `exclude_filter="audio/emergency_audio.mp3"` on both presets.
-
-`CrashRadio` still plays the 32.55 s recording in development. In a distribution build the stream cannot load, so `_start_static_only_broadcast()` preserves the beat using FM static, the full subtitle `RADIO: Quarantine breach. Do not enter Blackwood.`, the story-broadcast lock and the post-radio roar.
-
-## 4. System acceptance
-
-| Requirement | Status |
-| --- | --- |
-| Monster states, navigation, both attacks, visible animation | Verified by `module1_monster_behavior_test` and `phase07_enemy_integration_test` |
-| Emergency radio + exact quarantine line | Verified by `crash_radio_integration_test`; distribution fallback verified |
-| Wrong-turn horror | Anchors and director pools verified at runtime; subjective quality not rated |
-| Hiding / escape | Crouch detection and chase→search verified mechanically |
-| Damage, health, medical kit | Attack damage, heal and death/retry verified |
-| Game Over + checkpoint retry | Death path and retry UI verified; retry reloads the last checkpoint scene |
-| Castle key horror sequence | Key pickup, delayed reveal, growl/stinger and apparition path implemented; key flag saved |
-| Key-gated castle entrance → Chapter 2 | `castle_entrance_gate_runtime_test` verifies lock, leaves and `chapter_02` transition |
-| Menu / startup / intro | Startup assets, six intro beats, intro_4 voice and parcel subtitle verified; menu loads |
-| Horror presets Low/Standard/Extreme | Mapping `low/standard/high` verified in settings and UI |
-| Android touch controls | Headless multitouch test verifies joystick, look, release, sprint, crouch, flashlight, medical kit, pause, focus loss |
-| Performance presets Low/Medium/High | Settings manager and consumers verified; frame-rate impact not measured on device |
-| Windows build | Built and headless-booted |
-| Android build | Debug APK built and signature-verified; release signing blocked |
-
-## 5. Pacing: measured result and unmet target
-
-The live road centreline was sampled in the running chapter (`tests/module1_route_metrics.tscn`):
-
-- Required route (start → castle gate): **401.2 m**.
-- Pure walking at 4.4 m/s: **1.52 min**.
-- Sprinting at 7.0 m/s: **0.96 min**.
-- Even adding 48 horror beats at a conservative 2.5 s pause each: **3.52 min**.
-
-The brief targets 12–18 min normal and 18–25 min exploration, with 38–50 horror events and 18–24 visual jumpscares. The authored content budget matches the event/jumpscare counts, but **the chapter is not long enough to reach the duration target**:
-
-- a normal first completion is geometrically ~1.5–3.5 min of traversal plus pickup/chase time;
-- the HorrorDirector fires roughly one roaming event every 12–22 s, so a 3–5 min run produces roughly 10–25 events, not 38–50;
-- reaching 12+ minutes requires roughly 2.5–3 km of required travel at current speeds, or additional interactive content.
-
-This is a level-scope gap, not a scripting bug. No playtime padding, speed reduction or fake event counter was added. A real fix needs additional authored Chapter 1 content (longer required route, more interactive objectives or a castle-approach sequence) in a follow-up content phase.
-
-The three human end-to-end route playthroughs were **not performed**. Duration, scare pacing and mix remain unaccepted.
-
-## 6. Not verified
-
-- Physical Android installation, touch feel, thermals, audio loudness and FPS on a phone. No device was connected.
-- Android release signing (no keystore).
-- Subjective scare quality, mix balance and three human route logs.
-- License/authorship metadata for the Mixamo animation pack and the remaining imported assets; `emergency_audio.mp3` rights are still unverified.
-- Word-level timing of the intro_4 recording against its subtitle.
-
-## 7. Reproduce
-
-```powershell
-$godot = "C:\Users\Shubham Singh\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64.exe"
-
-& $godot --headless --path . "res://tests/module1_monster_behavior_test.tscn"
-& $godot --headless --path . "res://tests/module1_distribution_test.tscn"
-& $godot --headless --path . "res://tests/module1_route_metrics.tscn"
-& $godot --headless --path . "res://tests/phase07_enemy_integration_test.tscn"
-& $godot --headless --path . "res://tests/crash_radio_integration_test.tscn"
-& $godot --headless --path . "res://tests/chapter_01_runtime_validation.tscn"
-
-& $godot --headless --path . --export-release "Windows Desktop" "builds/windows/TheLastVow_Module01.exe"
-& $godot --headless --path . --export-debug "Android Mobile Test" "builds/android/TheLastVow_Module01_debug.apk"
-```
-
-Benign host warnings (unwritable `user://logs`, certificate store, teardown leaks) do not affect PASS/FAIL results.
+`audio/emergency_audio.mp3` is included in both curated Android and Windows exports per the user's direction to use it for the crash radio. Its creator/source and redistribution rights are not in project metadata and must be confirmed before public distribution. The prior development-only exclusion and static-only fallback are superseded by Phase 07.3.

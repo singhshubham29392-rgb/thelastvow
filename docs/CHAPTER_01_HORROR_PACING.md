@@ -1,0 +1,41 @@
+# Phase 07.3 pacing and validation record
+
+Updated 2026-12-09. This document distinguishes implemented systems from measured playthrough results.
+
+## Chapter scale and encounters
+
+- Chapter 1 is a 250 m × 250 m forest area with the existing curved route from the wreck near Z=+96 to the castle gate near Z=-111.
+- Runtime Chapter 1 validation registered 58 spatial event anchors: wreck/key, 14 main road, 24 additional roadside, 8 side-path/dead-end, 8 deep-forest, approach and entrance anchors.
+- HorrorDirector maintains 51 distinct weighted cue IDs across environment, audio, silhouette, route, key and castle contexts (31 sound, 6 apparition, 4 silence, 3 lightning, 3 crossing, 2 flashlight, 1 jumpscare, 1 car horn). The cue count is not equivalent to bespoke animated encounters.
+- Five saved route beats are attached to road_02 (ambush), road_04 (crossing), road_07 (crossing), road_10 (crossing), road_12 (chase request). They require the flashlight and a nearby live stalker. The director marks a beat only after the existing stalker accepts it.
+- Existing wrong-turn and backtracking monitoring remains active and recoverable. Optional encounters are cooldown and view checks dependent.
+
+## Requested pacing target
+
+Extreme is stored as `high`; a new settings profile and explicit Reset Settings use it. An existing saved preference is never silently overwritten. The development target from the Phase 07.3 brief is 38-50 total horror events in an approximately 15-minute ordinary first playthrough. The code has high-intensity frequency tuning, but the target has **not been met**: the required road centreline measures 401.2 m, which is 1.52 minutes at the 4.4 m/s walk speed and 3.52 minutes even with 48 authored beats at a 2.5 s pause each (`tests/module1_route_metrics.tscn`). Reaching 12 minutes needs roughly 2.5-3 km of required travel or additional interactive content. This is a level-scope gap, not a director bug.
+
+## Monster behavior and animation
+
+The active actor is the existing `ForestStalker` using NavigationAgent3D, the sampled forest navigation region, physics steering, the shared ten-clip Mixamo animation library, chase/search/retreat states, and two attacks with separate animation hit fractions. Moving visual encounters call the same actor. The source `monster+insects.fbx` has 120,666 triangles and no animation clips, so it is not used as an animated chaser. See `MONSTER_ANIMATION_MAP.md`.
+
+## Tests run this pass
+
+- `crash_radio_integration_test.tscn`: passed full stream resolution/playback, Radio-to-SFX bus and filters, subtitle setting, one-time save flag, pause/resume, end static, delayed roar and no replay.
+- `phase07_enemy_integration_test.tscn`: passed both attack timing/hit outcomes, medical kit and death/retry behavior.
+- `chapter_01_runtime_validation.tscn`: passed Chapter 1 runtime checks and printed 58 live anchors.
+- `player_system_runtime_test.tscn`: passed player, flashlight, inventory/key and gate checks.
+- `mobile_controls_runtime_test.tscn`: passed simulated joystick/multitouch/action/pause/focus checks.
+- `module1_monster_behavior_test.tscn` passed 20/20: watcher animation/movement/cleanup; crouch detection and chase-to-search; live stalker activation, navigation, locomotion pose and a real 100 to 82 attack. The existing actor also accepted a crossing request, retained its collision and entered `run`.
+
+These are automated headless runs, not human playthroughs. No complete correct-route, wrong-turn or survival route was recorded this pass. Total duration, event categories/counts, max quiet gap, chase/attack route frequencies, misses, health delta and phone FPS are therefore **not available**.
+
+## Visual, platform and release status
+
+Earlier desktop captures and performance samples are documented in `FOREST_HORROR_EVENT_MAP.md`; this pass did not capture new encounter video/screenshots. A separate `builds/android/TheLastVow_Phase07_3_ExtremeHorror.apk` was exported (410,719,538 bytes) and v2/v3 signature verification passed. `aapt2 xmltree` parsed package `com.shubham.thelastvow.mobiletest`, min API 24, target API 36, Game category value 1 and orientation 11 (user-landscape). The older `aapt dump badging` command failed on optional feature `android:required="false"` attributes that aapt2 exposes as string-typed; this is recorded for Android install validation. No authorized phone is connected. Both Android landscape orientations, frame pacing, touch play during combat and white-frame behavior remain device tests.
+
+Known warnings during headless runs: host `user://logs` and editor settings are not writable, Windows certificate-store lookup fails, and Godot emits some ObjectDB/resource teardown notices after successful tests. These are recorded rather than suppressed. The emergency voice's redistribution rights remain unknown.
+
+
+## Export artifact
+
+`builds/android/TheLastVow_Phase07_3_ExtremeHorror.apk` exists at 410,719,538 bytes. Godot export completed and `apksigner verify` confirmed APK Signature v2 and v3. `aapt2 xmltree` decoded the manifest: `com.shubham.thelastvow.mobiletest`, version 0.1.0/code 1, min SDK 24, target SDK 36, appCategory 1 (Game), and screenOrientation 11 (user-landscape). The legacy `aapt dump badging` utility exited with a type error on optional Vulkan `android:required="false"` feature attributes; the manifest can be inspected with aapt2, but physical install validation is pending. `adb devices -l` lists no connected device.
