@@ -17,6 +17,8 @@ func _run() -> void:
 		return
 	var chapter := packed.instantiate()
 	get_tree().root.add_child(chapter)
+	while chapter.get("journey") == null:
+		await get_tree().process_frame
 	await get_tree().create_timer(4.0).timeout
 	assert(HorrorDirector._anchors.size() >= 25, "the forest horror director covers the full level with at least 25 terrain-derived encounter anchors")
 	var active_stalker := chapter.get_node_or_null("GeneratedEnvironment/Chapter01ForestStalker") as ForestStalker
@@ -71,7 +73,7 @@ func _run() -> void:
 	var key := chapter.get_node_or_null("Pickups/CastleKeyOnMossyRock") as CollectiblePickup
 	assert(flashlight != null and medkit != null and key != null, "flashlight, medical kit and castle key pickups are present")
 	assert(flashlight.global_position.distance_to(chapter._car_position) < 1.0, "flashlight is positioned on the wreck")
-	assert(medkit.global_position.distance_to(chapter._car_position) < 9.0 and key.global_position.distance_to(chapter._car_position) < 9.0, "medical kit and key are reachable beside the wreck")
+	assert(medkit.global_position.distance_to(chapter._car_position) < 9.0 and key.global_position.z == -1085.0, "medical kit remains at wreck; original key now belongs to the expanded search")
 	var gate := chapter.get_node_or_null("CastleEntrance/BlackwoodCastleEntrance") as CastleEntranceGate
 	assert(gate != null and not gate.is_unlocked and not gate.is_open, "actual Blackwood gate starts locked and closed")
 	assert(_count_multimesh_nodes(chapter) >= 8, "vegetation is instanced in MultiMesh batches")
@@ -91,7 +93,29 @@ func _run() -> void:
 	medkit.interact(player)
 	await get_tree().process_frame
 	chapter._update_story_objective()
-	assert(GameManager.has_item("medical_kit") and chapter._current_objective == "Find the castle key near the wreck.", "medical kit pickup advances the objective")
+	assert(GameManager.has_item("medical_kit") and chapter._current_objective == "Follow the forest trail and investigate the abandoned survey cabin.", "medical kit pickup advances to cabin investigation")
+	var cabin_map := chapter.get_node("ExpandedForest/expanded_cabin_map") as Area3D
+	player.global_position = cabin_map.global_position
+	cabin_map.call("interact", player)
+	await get_tree().process_frame
+	assert(GameManager.horror_flags.has("expanded_cabin_map") and chapter._current_objective == "Find the quarantine checkpoint and its forest detour.", "cabin clue advances objective only when investigated")
+	var checkpoint_log := chapter.get_node("ExpandedForest/expanded_checkpoint_log") as Area3D
+	player.global_position = checkpoint_log.global_position
+	checkpoint_log.call("interact", player)
+	await get_tree().process_frame
+	assert(GameManager.horror_flags.has("expanded_checkpoint_log") and chapter._current_objective == "Reach the four paths and follow the survey line marker.", "quarantine clue advances to the four-path survey junction")
+	var crossroads_marker := chapter.get_node("ExpandedForest/expanded_crossroads") as Area3D
+	player.global_position = crossroads_marker.global_position
+	crossroads_marker.call("interact", player)
+	await get_tree().process_frame
+	assert(GameManager.horror_flags.has("expanded_crossroads") and chapter._current_objective == "Read the keeper's last note beyond the quarantine zone.", "four-path clue advances toward the keeper's note")
+	var keeper_note := chapter.get_node("ExpandedForest/expanded_key_trail") as Area3D
+	player.global_position = keeper_note.global_position
+	keeper_note.call("interact", player)
+	await get_tree().process_frame
+	assert(GameManager.horror_flags.has("expanded_key_trail") and chapter._current_objective == "Search beyond the survey shelter for the castle key.", "keeper note is recorded before the remote key becomes the active search")
+	assert(key.global_position.distance_to(chapter._car_position) > 900.0, "castle key is placed in the survey trail search area, not beside the wreck")
+	player.global_position = key.global_position
 	key.interact(player)
 	await get_tree().process_frame
 	assert(GameManager.horror_flags.has("chapter_01_castle_key_event"), "castle key starts its unique one-time horror event")
@@ -233,7 +257,9 @@ func _assert_route_walkable(chapter: Node3D, player: FirstPersonPlayer, terrain_
 	capsule.radius = 0.34
 	capsule.height = 1.8
 	var route_start_z: float = player.global_position.z
-	var route_end_z: float = chapter._gate_position.z + 2.0
+	# Preserve the original forest's five-lane clearance regression. The expansion
+	# has an authored blocked road/detour, tested separately by controller traversal.
+	var route_end_z := -109.0
 	for step in range(0, 33):
 		var z := lerpf(route_start_z, route_end_z, float(step) / 32.0)
 		for lane_offset in [-2.5, -1.25, 0.0, 1.25, 2.5]:
@@ -255,7 +281,7 @@ func _assert_route_walkable(chapter: Node3D, player: FirstPersonPlayer, terrain_
 
 func _assert_world_boundary(chapter: Node3D, player: FirstPersonPlayer) -> void:
 	var boundary := chapter.get_node_or_null("GeneratedEnvironment/WorldBoundaryCollision") as StaticBody3D
-	assert(boundary != null and boundary.get_child_count() == 40, "four terrain edges have continuous, overlapping collision walls")
+	assert(boundary != null and boundary.get_child_count() == 30, "original three edges retained; south edge opens into extension")
 	if boundary == null:
 		return
 	for child in boundary.get_children():

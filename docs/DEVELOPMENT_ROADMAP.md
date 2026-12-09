@@ -1,5 +1,19 @@
 # Development roadmap
 
+## Phase 07.4 status update (2026-12-09)
+
+- Automated normal route passed to Chapter 2 in 8.81 minutes (528.86 s); this is shorter than the requested 12-18 minutes. Recorded 5 visual + 2 audio + 1 objective event and no health change.
+
+This completed route result supersedes any following older bullet that says route measurement is pending.
+
+- Existing forest preserved and connected to 15 chunked extension areas reaching the castle gate; route geometry measures 2,208.1 m.
+- Cabin, quarantine checkpoint/detour, Four Paths junction/marker, remote key search, deep forest, four optional loops and castle approach are implemented and runtime checked.
+- The zombie pop-in/out bug is fixed and covered by monster range-boundary regression assertions.
+- Complete automated route and actual 12-18 minute duration still need successful measurement. Android on-device performance and visuals remain open.
+- Next: expand meaningful exploration/survival content to address the measured 8.81-minute runtime and seven logged scares, then perform human pacing and Android phone tests. The present EXE/APK is a test build.
+
+- Exported and verified distinct Windows EXE/PCK and Android debug APK. Device install remains pending. The measured 8.81-minute run still misses the 12-18 minute pacing goal; extend content in a later pass without artificial waits.
+
 1. Complete Phase 01 foundation and asset import review.
 2. Implement first-person player controller, interaction ray, flashlight, crouch/sprint, and mobile touch controls. **In progress:** player, pickup, castle gate and desktop multitouch/action regressions pass. Physical Android testing and APK export remain.
 3. Build one short greybox chapter and validate pacing, navigation, and performance on Windows and Android.

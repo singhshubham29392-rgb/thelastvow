@@ -1,6 +1,6 @@
 extends Node
-## Module 1 distribution/content guard: include the user-requested radio voice
-## in test exports, keep its source/rights warning documented, and keep the
+## Module 1 distribution/content guard: exclude the unverified radio voice
+## from test exports, keep its source/rights warning documented, and keep the
 ## Chapter 1 ending song out of gameplay.
 
 var _failures := 0
@@ -8,8 +8,13 @@ var _failures := 0
 func _ready() -> void:
 	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
 	_check(not cfg.is_empty(), "export preset is readable")
-	_check(cfg.contains("res://audio/emergency_audio.mp3"), "Android and Windows export lists include the requested emergency radio voice")
-	_check(not cfg.contains("exclude_filter=\"audio/emergency_audio.mp3\""), "curated export filters do not exclude the requested radio voice")
+	var presets := ConfigFile.new()
+	_check(presets.load("res://export_presets.cfg") == OK, "export configuration parses")
+	_check(presets.get_value("preset.0", "exclude_filter", "") == "audio/emergency_audio.mp3" and presets.get_value("preset.1", "exclude_filter", "") == "audio/emergency_audio.mp3", "both build presets exclude the unverified voice")
+	var emergency_path := "res://audio/emergency_audio.mp3"
+	var android_files: PackedStringArray = presets.get_value("preset.0", "export_files", PackedStringArray())
+	var windows_files: PackedStringArray = presets.get_value("preset.1", "export_files", PackedStringArray())
+	_check(not android_files.has(emergency_path) and not windows_files.has(emergency_path), "unverified voice is not explicitly selected for either distributable")
 	var stream := AudioManager.get_audio_stream("emergency_audio")
 	_check(stream != null, "development project still resolves the requested radio recording")
 

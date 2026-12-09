@@ -6,6 +6,20 @@ Engine: Godot 4.7.2 stable (`Godot_v4.7.2-stable_win64.exe`).
 
 This report records only results that were actually produced on this machine. Items that need a human, a physical Android device or a signing secret are listed as **not verified**, not as passed.
 
+## Phase 07.4 recovery update (2026-12-09)
+
+**Final route update:** one automated normal route completed in 528.86 seconds (8.81 minutes), opened the gate and physically transitioned to Chapter 2. It recorded 5 visual events, 2 audio events, 1 gate objective, no health delta, and desktop p95 frame time 16.67 ms. The 2.208 km path is within the requested geometry band, but 8.81 minutes is below the 12-18 minute target. This is automated simulation, not human playtesting. The castle trigger was lowered/widened to overlap a grounded capsule, and its scene switch is deferred after the physics callback. The updated gate regression confirms a real overlap.
+
+This final route result supersedes the older pending-route statement later in this section.
+
+**Build verification:** `builds/windows/TheLastVow_Module01_Expanded.exe` (109,168,640 bytes) and its required PCK (382,087,632 bytes) exported; the Windows executable launched headlessly for 3 frames without project script errors. `builds/android/TheLastVow_Module01_Expanded.apk` (410,228,605 bytes) exported. `apksigner` verified Signature v2 and v3 with one Godot debug signer. `aapt` reports package `com.shubham.thelastvow.mobiletest`, app label `THE LAST VOW`, target API 36, Game category, and `screenOrientation=11` (`userLandscape`, supporting both landscape rotations). A binary scan found no `emergency_audio` string in the Windows PCK or Android APK. No phone was connected, so installation/device testing is pending. Android export reported the template resource warning for missing `mipmap-anydpi-v26/themed_icon.xml`; the APK was signed and produced, but launcher-resource appearance should be checked on-device. Legacy `aapt` also could not parse an optional `android:required` field; `aapt2`/manifest inspection confirmed the package metadata.
+
+The active repository remains at `8fafaee` with the in-progress worktree preserved. The extension now includes the existing forest plus 15 connected 100 m chunks to Z=-1620, a 2,208.1 m sampled required path, cabin, quarantine detour, Four Paths crossroads, remote key search, four optional loops and the final castle approach. The Four Paths trail and marker clue are part of objective progression before the remote key search. Runtime checks passed for the 15 chunks, boundaries, terrain support, checkpoint detour, grass batches, spatial tree collisions, 113 current HorrorDirector anchors and stalker navigation.
+
+The reported zombie pop-in/out defect came from chase requests teleporting the sole stalker behind Khushi plus distance-boundary visibility/dormant transitions. Routine chase requests now use the actual stalker only when it is already in range. Far distance suspends nearby AI/collision work while preserving actor transform and visibility. `module1_monster_behavior_test.tscn` passes both out-of-range continuity assertions, plus movement, locomotion animation, attack damage and scripted crossing.
+
+`chapter_01_runtime_validation.tscn`, `expanded_forest_validation.tscn`, `module1_monster_behavior_test.tscn`, distribution, player, mobile control, radio, castle entrance, house gate, enemy and audio integration tests passed in this session. One full automated route attempt stalled because the test steered sideways through the cabin wall; the route harness now follows the existing cabin connector and returns to the road. Its rerun is pending. A 12-18 minute route is not yet proven. The 2.208 km metric is geometry only, not a measured complete playthrough duration. Host-side warnings remain for Godot `user://logs`/editor-settings writes, Windows certificate-store lookup and a legacy texture case mismatch. No authorized Android phone is connected. Phase 07.4 exports and focused Git commit/push remain pending.
+
 ## 1. Defect fixed: "monster appears but does nothing"
 
 ### Root cause
@@ -109,4 +123,4 @@ No release keystore is configured in the project or editor settings. Creating/su
 
 ### Audio boundary
 
-`audio/emergency_audio.mp3` is included in both curated Android and Windows exports per the user's direction to use it for the crash radio. Its creator/source and redistribution rights are not in project metadata and must be confirmed before public distribution. The prior development-only exclusion and static-only fallback are superseded by Phase 07.3.
+`audio/emergency_audio.mp3` is excluded from both curated exports because redistribution rights remain unverified. CrashRadio retains static/subtitle fallback in distributable builds; the developer project still resolves the original source recording. This corrects the older Phase 07.3 inclusion note above.

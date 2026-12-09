@@ -13,6 +13,7 @@ const TEXTURES := [
 ]
 
 var transition_started := false
+var exit_signal_seen := false
 
 func _ready() -> void:
 	var test_tree := get_tree()
@@ -28,6 +29,7 @@ func _ready() -> void:
 	SceneManager.transition_started.connect(func() -> void: transition_started = true)
 	var gate := gate_scene.instantiate() as CastleEntranceGate
 	gate.opening_duration = 0.18
+	gate.chapter_exit_triggered.connect(func() -> void: exit_signal_seen = true)
 	add_child(gate)
 	await get_tree().process_frame
 	var left_visual := gate.get_node("ArtRoot/LeftLeafPivot/gate_left") as MeshInstance3D
@@ -44,6 +46,14 @@ func _ready() -> void:
 	var player := CharacterBody3D.new()
 	player.name = "CastleGateTestPlayer"
 	player.add_to_group("player")
+	var player_collision := CollisionShape3D.new()
+	var player_capsule := CapsuleShape3D.new()
+	player_capsule.radius = 0.35
+	player_capsule.height = 1.8
+	player_collision.shape = player_capsule
+	player_collision.position.y = 0.9
+	player.add_child(player_collision)
+	player.position = Vector3(0.0, 0.0, -6.0)
 	add_child(player)
 	gate._on_exit_body_entered(player)
 	assert(not transition_started, "locked gate cannot trigger Chapter 2")
@@ -58,8 +68,14 @@ func _ready() -> void:
 	assert(gate.get_children().filter(func(child: Node) -> bool: return child is AudioStreamPlayer3D).size() == count_before, "repeat open cannot add overlapping audio players")
 	await get_tree().create_timer(0.28).timeout
 	assert(absf(gate.left_leaf.rotation.y) > 0.35 and absf(gate.right_leaf.rotation.y) > 0.35, "both leaves animate away from the closed position")
-	gate._on_exit_body_entered(player)
-	assert(transition_started, "crossing after opening starts the Chapter 2 scene transition")
+	player.global_position = Vector3(0.0, 0.0, -1.8)
+	player.force_update_transform()
+	for _frame in 3:
+		await get_tree().physics_frame
+	print("GATE_PHYSICAL_OVERLAP body=%s area=%s layer=%d mask=%d pos=%s" % [gate.exit_area.overlaps_body(player), gate.exit_area.monitoring, player.collision_layer, gate.exit_area.collision_mask, player.global_position])
+	assert(exit_signal_seen, "grounded player capsule physically crossed the low-height entrance trigger")
+	await get_tree().process_frame
+	assert(transition_started, "physical crossing after opening starts the Chapter 2 scene transition")
 	print("CASTLE_ENTRANCE_GATE_TEST_PASS: extracted Driveway Gate Old FBX, maps, key lock, collisions, two-leaf animation, positional SFX, one-shot playback and Chapter 2 crossing")
 	sound.stop()
 	sound.stream = null

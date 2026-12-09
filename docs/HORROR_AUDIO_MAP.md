@@ -2,6 +2,10 @@
 
 Updated 2026-12-09. All audio remains under the existing `AudioManager`; no duplicate manager or bus was introduced.
 
+## Phase 07.4 carry-forward
+
+The extension reuses AudioManager and HorrorDirector's existing cue/audio pool; no additional audio files were added. The emergency voice remains excluded from curated Android/Windows exports until redistribution rights are confirmed. Headless integration confirms the development broadcast still resolves and the static/subtitle fallback contract remains available. Zombie continuity changes do not alter monster audio routing or attack cues.
+
 ## Added MP3 files and import validation
 
 Fourteen newly present files were found across two arrivals; all are MP3s. Godot 4.7.2 imported and loaded each as an `AudioStream`; the integration audit reports positive stream durations. The sizes below describe source files on disk. Audio content was not manually listened to in this automated pass.

@@ -2,6 +2,18 @@
 
 Updated 2026-12-09. This document distinguishes implemented systems from measured playthrough results.
 
+## Phase 07.4 expansion addendum (2026-12-09)
+
+**Measured route:** one full automated normal route completed in 528.86 seconds (8.81 minutes). It logged 5 visual, 2 audio and 1 objective event, no health change and p95 16.67 ms on the desktop host. This confirms the gate transition but does not meet the requested 12-18 minutes. Human route timing and content pacing remain to be playtested; no delay is extrapolated from cue count.
+
+This measured route result supersedes the following legacy Phase 07.3 paragraph that says a full route is pending.
+
+Chapter 1 now keeps its original forest and joins 15 additional 100 m terrain chunks at Z=-125, continuing to the castle at Z=-1620. The sampled required path with quarantine detour is 2,208.1 m. New required exploration includes the survey cabin connector/map, quarantine detour/log, Four Paths crossroads marker, keeper's note and remote key search; four recoverable side loops remain optional. The crossroads clue gates the keeper-note objective. Expansion validation reports 113 anchors total at runtime (58 original plus extension/area/optional anchors), with the authored cue pool preserved.
+
+Phase 07.3 route-distance and timing values in this paragraph are historical and superseded by the completed Phase 07.4 route measurement above.
+
+The routine stalker no longer disappears at the AI-distance boundary or teleports behind Khushi for scripted chases. Monster behavior regression verifies stable position/visibility through range exit and re-entry. Intentional terminal retreat on death or gate completion can still hide it.
+
 ## Chapter scale and encounters
 
 - Chapter 1 is a 250 m ÃƒÆ’Ã¢â‚¬â€ 250 m forest area with the existing curved route from the wreck near Z=+96 to the castle gate near Z=-111.
@@ -11,6 +23,8 @@ Updated 2026-12-09. This document distinguishes implemented systems from measure
 - Existing wrong-turn and backtracking monitoring remains active and recoverable. Optional encounters are cooldown and view checks dependent.
 
 ## Requested pacing target
+
+The following original Phase 07.3 measurements refer to the old short forest and are historical. The Phase 07.4 route result above supersedes them; the current automated run is 8.81 minutes, which still misses the 12-18 minute target.
 
 Extreme is stored as `high`; a new settings profile and explicit Reset Settings use it. An existing saved preference is never silently overwritten. The development target from the Phase 07.3 brief is 38-50 total horror events in an approximately 15-minute ordinary first playthrough. The code has high-intensity frequency tuning, but the target has **not been met**: the required road centreline measures 401.2 m, which is 1.52 minutes at the 4.4 m/s walk speed and 3.52 minutes even with 48 authored beats at a 2.5 s pause each (`tests/module1_route_metrics.tscn`). Reaching 15 minutes through continuous walking alone would require about 3.96 km of required route. Added interactive/exploration content could reduce that travel requirement, but it has not been implemented or measured. This is a chapter-content gap, not a director bug.
 

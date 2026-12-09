@@ -3,6 +3,11 @@ extends Node3D
 ## MultiMesh batches and the road follows the same height field.
 
 const WORLD_HALF := 125.0
+const ExpandedRoute = preload("res://scripts/chapters/chapter_01/expanded_route.gd")
+const ExpandedForest = preload("res://scripts/chapters/chapter_01/expanded_forest.gd")
+var expanded_forest: Node3D
+var journey: Node
+var build_milliseconds := 0
 const TERRAIN_CELLS := 100
 const PLAYER_SCENE := preload("res://scenes/player/Player.tscn")
 const CAR_SCENE := preload("res://scenes/environment/vehicles/Car_Free_01.tscn")
@@ -77,6 +82,7 @@ func _enter_tree() -> void:
 		GameManager.start_new_game()
 
 func _ready() -> void:
+	var build_started := Time.get_ticks_msec()
 	_create_world_build_cover()
 	player.set_gameplay_input_enabled(false)
 	_rng.seed = 734212
@@ -101,12 +107,28 @@ func _ready() -> void:
 	_build_rain()
 	_setup_horror_director()
 	_setup_forest_stalker()
+	expanded_forest = ExpandedForest.new()
+	expanded_forest.name = "ExpandedForest"
+	add_child(expanded_forest)
+	await expanded_forest.build(self)
+	# New fields live in the existing versioned horror_flags dictionary. Old saves
+	# have no expansion checkpoint and retain their inventory at the original spawn.
+	if GameManager.horror_flags.has("expanded_checkpoint_z"):
+		var saved_z := clampf(float(GameManager.horror_flags["expanded_checkpoint_z"]), -1030.0, -150.0)
+		var saved_x := _road_center_x(saved_z)
+		player.position = Vector3(saved_x, _terrain_height(saved_x, saved_z) + 0.08, saved_z)
+	journey = preload("res://scripts/chapters/chapter_01/expanded_journey.gd").new()
+	journey.name = "JourneyMeasurements"
+	add_child(journey)
+	journey.configure(self)
 	_update_story_objective()
 	if not SettingsManager.graphics_preset_changed.is_connected(_apply_graphics_preset):
 		SettingsManager.graphics_preset_changed.connect(_apply_graphics_preset)
 	if not SettingsManager.preference_changed.is_connected(_on_graphics_preference_changed):
 		SettingsManager.preference_changed.connect(_on_graphics_preference_changed)
 	_apply_graphics_preset(SettingsManager.get_graphics_preset())
+	build_milliseconds = Time.get_ticks_msec() - build_started
+	print("EXPANDED_BUILD_MS %d" % build_milliseconds)
 	AudioManager.play_ambience("night_ambience", 1.7)
 	AudioManager.play_ambience_layer("wind", "Ambience", -18.0, 2.2)
 	var rain_volume := -24.0 if SettingsManager.get_graphics_preset() == &"low" else (-20.0 if SettingsManager.get_graphics_preset() == &"medium" else -16.0)
@@ -183,12 +205,23 @@ func _process(_delta: float) -> void:
 
 func _update_story_objective() -> void:
 	var objective: String
+	if GameManager.has_item("medical_kit") and GameManager.has_item("flashlight"):
+		GameManager.horror_flags["expanded_wreck_equipped"] = true
 	if not GameManager.has_item("flashlight"):
 		objective = "Search the wreck for a flashlight."
-	elif not GameManager.has_item("medical_kit"):
+	elif not GameManager.has_item("medical_kit") and not GameManager.horror_flags.has("expanded_wreck_equipped") and not GameManager.has_item("castle_key"):
 		objective = "Search the wreck for a medical kit."
 	elif not GameManager.has_item("castle_key"):
-		objective = "Find the castle key near the wreck."
+		if not GameManager.horror_flags.has("expanded_cabin_map"):
+			objective = "Follow the forest trail and investigate the abandoned survey cabin."
+		elif not GameManager.horror_flags.has("expanded_checkpoint_log"):
+			objective = "Find the quarantine checkpoint and its forest detour."
+		elif not GameManager.horror_flags.has("expanded_crossroads"):
+			objective = "Reach the four paths and follow the survey line marker."
+		elif not GameManager.horror_flags.has("expanded_key_trail"):
+			objective = "Read the keeper's last note beyond the quarantine zone."
+		else:
+			objective = "Search beyond the survey shelter for the castle key."
 	elif player.global_position.distance_to(_gate_position) >= 38.0:
 		objective = "Follow the old road to Blackwood Castle."
 	else:
@@ -239,9 +272,16 @@ func _terrain_height(x: float, z: float) -> float:
 	var road_distance := absf(x - _road_center_x(z))
 	var ditch := exp(-pow((road_distance - 4.5) / 1.1, 2.0)) * 0.48
 	var road_cut := (1.0 - smoothstep(2.0, 4.5, road_distance)) * 0.4
-	return broad + ridge - ditch - road_cut
+	# Visible, collidable ravine banks guide the extension without invisible walls.
+	var bank := 0.0
+	if z < ExpandedRoute.JOIN_Z:
+		var trail_distance := absf(x - ExpandedRoute.trail_x(z, Callable(self, "_road_center_x")))
+		bank = smoothstep(14.0, 20.0, minf(road_distance, trail_distance)) * 12.0 * smoothstep(0.0, 35.0, ExpandedRoute.JOIN_Z - z)
+	return broad + ridge - ditch - road_cut + bank
 
 func _road_center_x(z: float) -> float:
+	if z < ExpandedRoute.JOIN_Z:
+		return ExpandedRoute.road_x(z)
 	var travel := 112.0 - z
 	var winding := 54.0 * sin(travel * 0.046) + 8.5 * sin(travel * 0.118)
 	if z < -70.0:
@@ -334,7 +374,8 @@ func _build_world_boundary() -> void:
 			var x: float = side * wall_center
 			_add_world_boundary_segment(boundary, Vector3(x, 0.0, along), Vector3(wall_thickness, wall_height, segment_length + 0.45), x, along, wall_height)
 			var z: float = side * wall_center
-			_add_world_boundary_segment(boundary, Vector3(along, 0.0, z), Vector3(segment_length + 0.45, wall_height, wall_thickness), along, z, wall_height)
+			if side > 0.0:
+				_add_world_boundary_segment(boundary, Vector3(along, 0.0, z), Vector3(segment_length + 0.45, wall_height, wall_thickness), along, z, wall_height)
 
 func _add_world_boundary_segment(boundary: StaticBody3D, position: Vector3, size: Vector3, sample_x: float, sample_z: float, wall_height: float) -> void:
 	var shape_node := CollisionShape3D.new()
@@ -533,15 +574,15 @@ func _place_story_props() -> void:
 		var medkit_z := crash_z + 2.4
 		medkit.position = Vector3(medkit_x, _terrain_height(medkit_x, medkit_z), medkit_z)
 		pickup_root.add_child(medkit)
-	var key_z := crash_z + 3.0
-	var key_x := crash_x - 4.0
+	var key_z := -1085.0
+	var key_x := _road_center_x(key_z) + 7.0
 	_key_position = Vector3(key_x, _terrain_height(key_x, key_z) + 0.015, key_z)
 	if not GameManager.has_item("castle_key"):
 		var key := KEY_PICKUP.instantiate()
 		key.name = "CastleKeyOnMossyRock"
 		key.position = _key_position
 		pickup_root.add_child(key)
-	var gate_z := -111.0
+	var gate_z: float = ExpandedRoute.END_Z
 	_gate_position = Vector3(_road_center_x(gate_z), _terrain_height(_road_center_x(gate_z), gate_z), gate_z)
 	gate_anchor.position = _gate_position
 	gate_anchor.rotation.y = 0.0
@@ -1946,7 +1987,7 @@ func _setup_horror_director() -> void:
 		_add_horror_anchor(coverage, "deep_forest_%02d" % deep_index, category, Vector3(x, _terrain_height(x, z) + 0.8, z), 10.0, 0.7)
 		deep_index += 1
 	HorrorDirector.configure_chapter(self, player, coverage, Callable(self, "_road_center_x"), Callable(self, "_terrain_height"), Callable(self, "_horror_objective_position"))
-	print("Chapter 1 horror coverage registered: %d anchors across the 250 m forest; road/terrain sampled from live level functions." % coverage.size())
+	print("Chapter 1 horror coverage registered: %d original anchors; extension regions are registered after their geometry builds." % coverage.size())
 
 func _setup_forest_stalker() -> void:
 	## One coarse, hand-built navigation surface covers the existing forest terrain.
@@ -2000,6 +2041,9 @@ func _horror_objective_position() -> Vector3:
 	if not GameManager.has_item("castle_key"):
 		return _key_position
 	return _gate_position
+
+func horror_minimum_z() -> float:
+	return ExpandedRoute.END_Z
 
 func _add_horror_anchor(coverage: Array[Dictionary], event_id: String, category: String, position: Vector3, radius: float, priority: float) -> void:
 	coverage.append({

@@ -169,6 +169,13 @@ func _test_chapter_stalker() -> void:
 	await get_tree().create_timer(0.25).timeout
 	_check(stalker.collision_layer == 1, "scripted crossing keeps the stalker's existing collision active")
 	_check(stalker.current_animation_name() == &"run", "scripted crossing enters its run animation (%s)" % stalker.current_animation_name())
+	var actual_position := stalker.global_position
+	player.global_position = actual_position + Vector3(0.0, 0.0, 90.0)
+	await get_tree().physics_frame
+	_check(stalker.visible and stalker.global_position.distance_to(actual_position) < 0.5, "stalker stays at its real location outside the nearby AI radius instead of popping out")
+	player.global_position = stalker.global_position + Vector3(0.0, 0.0, 34.0)
+	await get_tree().physics_frame
+	_check(stalker.visible, "stalker remains continuously visible when the player re-enters its simulation radius")
 	chapter.queue_free()
 	await get_tree().process_frame
 	await get_tree().process_frame

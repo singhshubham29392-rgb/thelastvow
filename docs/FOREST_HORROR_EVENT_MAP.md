@@ -2,6 +2,12 @@
 
 Last updated: 2026-12-09
 
+## Expanded forest update (2026-12-09)
+
+The legacy forest route joins at Z=-125. The extension reaches Z=-1620 in 15 x 100 m chunks. The measured required route polyline, including the quarantine detour, is 2,208.1 m. New anchors include cabin, quarantine, crossroads, key search, deep forest and final run regions, plus 45 extension samples and four optional loops. The expansion test reports 113 active anchors total (58 original; the rest extension/area/optional). `expanded_crossroads` is a persistent clue interaction at Z=-780, required before the keeper-note clue.
+
+The stalker continuity fix avoids distance-boundary visibility toggling and chase teleportation. The regression confirms it remains visible at its real position outside the near simulation radius and when the player returns. See `PHASE_07_4_TASKS.md` for route-test/export status.
+
 ## Coordinate source and coverage
 
 The live Chapter 1 level spans **250 m ÃƒÆ’Ã¢â‚¬â€ 250 m** in X/Z: `[-125, 125]` on each axis. Its modeled road runs from the crash area near Z=+96 to the castle gate at Z=-111. Horror coordinates are generated from the actual `_road_center_x()` and `_terrain_height()` functions in `scripts/chapters/chapter_01/chapter_01_level.gd`; this table was emitted by the Chapter 1 runtime validation, rounded to 1 cm. Terrain Y is the trigger center, usually the terrain sample plus 0.8 m. Crash, key, gate and entrance trigger centers use their existing prop positions.

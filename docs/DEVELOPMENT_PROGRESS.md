@@ -1,5 +1,19 @@
 # Development progress
 
+## Phase 07.4 recovery update (2026-12-09)
+
+**Automated full route completed:** 528.86 seconds (8.81 minutes), including clue/key progression, gate opening and physical Chapter 2 transition. Logged 5 visual, 2 audio and 1 objective event; health changed by 0; p95 frame time was 16.67 ms on desktop. This misses the 12-18 minute target. No human playthrough or Android performance is claimed. The grounded gate trigger is now physically overlappable and the scene change is deferred out of the physics callback.
+
+This completed route result supersedes the older pending-route wording later in the Phase 07.4 note.
+
+**Exports:** Windows EXE 109,168,640 bytes + PCK 382,087,632 bytes; EXE headless launch succeeded without project script errors. Android debug APK 410,228,605 bytes; `apksigner` v2/v3 verified; package `com.shubham.thelastvow.mobiletest`, category Game, target API 36, orientation `userLandscape` (both rotations). Emergency voice is absent from APK/PCK strings. No authorized device was connected; physical testing is pending. Export template warned that `mipmap-anydpi-v26/themed_icon.xml` was missing; verify launcher icon on a phone.
+
+Resumed from the existing in-progress worktree at commit `8fafaee`; no reset or cleanup of user assets was performed. Added a physical Four Paths junction, directional trail signs, persistent marker clue, and objective gating before the keeper's note/key search. The automated route harness now traverses the survey cabin access connector instead of attempting to pass through the hut wall.
+
+Root cause of the zombie appearing to vanish and return: the scripted chase scheduler teleported the only stalker behind the player, and its distance boundary toggled visibility/dormant state. Fixed by requiring the existing actor to already be in range for a scripted chase, preserving its transform and visibility outside nearby AI range, and restoring collision on re-entry. Focused monster regression passes.
+
+Final regressions passed: expanded forest, Chapter 1 objective/gate regression, monster continuity/animation/attack, distribution, player, Android touch simulation, emergency radio, castle entrance, house gate, enemy combat and horror audio. One automated normal route completed all objectives and transitioned to Chapter 2 in 528.86 seconds (8.81 minutes); 5 visual + 2 audio + 1 objective, 0 health delta, desktop p95 16.67 ms. This misses the requested 12-18 minute target; no human route is claimed. Route geometry is 2,208.1 m. The castle trigger is grounded and scene switch deferred outside physics. Remaining host warnings are user:// logging/settings permissions, Windows certificate store and legacy texture casing. Android phone testing, longer pacing and event-count goals remain outstanding. EXE/APK exported and documented.
+
 ## Phase 01.1 status: COMPLETE
 
 The existing Godot project was retained. Godot 4.7.2, the Mobile renderer, Jolt physics, the five autoload managers, the original THE LAST VOW logo, and existing UI assets are preserved.

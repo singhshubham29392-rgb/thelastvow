@@ -61,6 +61,7 @@ var _last_growl_time := -100.0
 var _scripted_goal_active := false
 var _hunt_timer := 0.0
 var _hidden_chase_timer := 0.0
+var _terminal_retreat := false
 
 func _ready() -> void:
 	add_to_group("chapter_01_active_enemy")
@@ -123,12 +124,17 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		_update_positional_audio(false, distance)
 		if ai_state not in [DORMANT_STATE, DEAD_STATE]:
-			visible = false
+			# Simulate less beyond the nearby AI radius, but keep the actor at its
+			# actual location and visible. Re-entering range resumes that state;
+			# it never disappears and respawns as the player crosses a distance edge.
 			set_deferred("collision_layer", 0)
 			set_deferred("collision_mask", 0)
-			_set_state(DORMANT_STATE)
-			_wake_timer = 0.0
+			if ai_state in [CHASE_STATE, ATTACK_STATE]:
+				_set_state(SEARCH_STATE)
 		return
+	if ai_state not in [DORMANT_STATE, DEAD_STATE]:
+		collision_layer = 1
+		collision_mask = 1
 	if ai_state == DORMANT_STATE:
 		if GameManager.has_item("flashlight") and _wake_timer >= 10.0:
 			visible = true
@@ -214,7 +220,7 @@ func _process_stalk(delta: float, distance: float) -> void:
 		_look_at_flat(global_position + velocity)
 		if global_position.distance_to(_current_goal) < 1.4 or _state_time > 5.0:
 			_scripted_goal_active = false
-			_set_state(RETREAT_STATE)
+			_set_state(STALK_STATE)
 		return
 	if _hunt_timer <= 0.0:
 		_consider_hunt(distance)
@@ -315,6 +321,7 @@ func _process_alert(distance: float) -> void:
 func _process_chase(delta: float, distance: float) -> void:
 	var visible_now := _has_line_of_sight()
 	if visible_now:
+		_hidden_chase_timer = 0.0
 		_last_known_player_position = player.global_position
 	elif player.is_crouching and distance > 5.0:
 		# Hiding: crouching out of sight for a moment breaks the lock-on. The
@@ -341,7 +348,7 @@ func _process_chase(delta: float, distance: float) -> void:
 	_look_at_flat(global_position + velocity)
 
 func _process_search(delta: float, distance: float) -> void:
-	if distance < 9.0:
+	if distance < _visual_detection_range(player.is_sprinting) and _has_line_of_sight():
 		_set_state(CHASE_STATE)
 		return
 	if _path_timer <= 0.0:
@@ -363,11 +370,14 @@ func _process_retreat(delta: float) -> void:
 	_move_on_navigation(stalk_speed * _speed_scale(), delta)
 	_set_animation(&"crawl" if velocity.length() < 1.0 else &"run")
 	if _state_time > 5.0 or global_position.distance_to(player.global_position) > 36.0:
-		visible = false
-		set_deferred("collision_layer", 0)
-		set_deferred("collision_mask", 0)
-		_set_state(DORMANT_STATE)
-		_wake_timer = 0.0
+		if _terminal_retreat:
+			visible = false
+			set_deferred("collision_layer", 0)
+			set_deferred("collision_mask", 0)
+			_set_state(DORMANT_STATE)
+			_wake_timer = 0.0
+		else:
+			_set_state(STALK_STATE)
 
 func _begin_attack() -> void:
 	if ai_state == ATTACK_STATE or _attack_cooldown > 0.0:
@@ -442,6 +452,7 @@ func play_animation_for_test(animation_name: StringName) -> void:
 
 func escape_for_chapter_transition() -> void:
 	if ai_state != DEAD_STATE:
+		_terminal_retreat = true
 		_set_state(RETREAT_STATE)
 
 func has_required_animation_clips() -> bool:
@@ -612,6 +623,7 @@ func _on_player_noise(noise_position: Vector3, intensity: float) -> void:
 
 func _on_player_died() -> void:
 	if ai_state != DEAD_STATE:
+		_terminal_retreat = true
 		_set_state(RETREAT_STATE)
 
 func _update_positional_audio(active: bool, distance: float) -> void:

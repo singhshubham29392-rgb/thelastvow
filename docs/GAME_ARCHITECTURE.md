@@ -1,5 +1,11 @@
 # Game architecture
 
+## Phase 07.4 expanded Chapter 1
+
+`chapter_01_level.gd` constructs and awaits `ExpandedForest` before restoring a saved checkpoint, creating the existing `ExpandedJourney` recorder and accepting player input. `ExpandedRoute` is the shared world-coordinate contract for extension road, drainage detour, region labels and route metrics. `ExpandedForest` builds 15 spatial chunks, existing stylized tree/grass MultiMeshes, nearby chunk collision, cabin, quarantine barrier/detour, Four Paths junction, clue Areas and optional loops. Clue IDs persist through existing `GameManager.horror_flags` and SaveManager. The Four Paths marker gates the following clue objective.
+
+`ExpandedJourney` records actual elapsed game time and events. It must be used for end-to-end route measurements; route distance divided by player speed is only geometry. `ForestStalker` remains a single actor. Scripted chase requests no longer reposition it. Outside the nearby radius, visibility and world transform remain stable while collision and AI work are limited; terminal death/gate retreat remains intentional.
+
 ## Project configuration
 
 Existing Godot 4.7 Mobile renderer and Jolt 3D physics settings are retained. F5 starts `scenes/chapters/chapter_01/chapter_01.tscn`; `scenes/player/PlayerTest.tscn` remains a technical test entry and the asset yard remains available at `scenes/environment/AssetShowcase.tscn` through `scenes/foundation_test.tscn`.

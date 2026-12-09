@@ -2,6 +2,13 @@
 
 The original project asset tree remains intact. Unity `Library/` cache data remains excluded from export and has not been deleted.
 
+## Phase 07.4 notes
+
+- Public distribution rights for `res://audio/emergency_audio.mp3` remain unverified; it remains excluded from both curated presets. Test builds must retain the existing static/subtitle fallback.
+- No missing model was required for the crossroads/cabin/checkpoint expansion; it uses already integrated game assets and materials.
+- Physical Android testing remains unavailable in this session and is not claimed.
+- The remaining Godot texture case mismatch (`res://assets/textures/texture_diffuse.png` vs actual `res://assets/Textures/texture_diffuse.png`) is a portability issue outside this expansion's modified assets.
+
 ## Chapter 1 assets
 
 - There is no dedicated flashlight prop model. `scenes/interactables/FlashlightPickup.tscn` uses a small Godot-native visual and grants the camera-mounted light.

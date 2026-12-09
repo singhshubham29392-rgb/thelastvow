@@ -82,4 +82,9 @@ func _on_exit_body_entered(body: Node3D) -> void:
 	GameManager.set_chapter("chapter_02")
 	GameManager.unlock_chapter("chapter_02")
 	SaveManager.save_game()
+	# Area3D body_entered is a physics callback; defer scene replacement until
+	# the physics step completes so the gate/player collision objects are removed safely.
+	call_deferred("_transition_to_chapter_02")
+
+func _transition_to_chapter_02() -> void:
 	SceneManager.change_to("res://scenes/chapters/chapter_02/chapter_02.tscn")

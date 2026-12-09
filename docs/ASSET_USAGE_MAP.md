@@ -2,6 +2,10 @@
 
 Original source paths remain under `res://assets/`; no asset was copied or renamed.
 
+## Phase 07.4 expansion assets
+
+Extension chunks reuse tree meshes derived from `res://assets/low_poly_tree_scene_free.glb` through the existing tree wrapper and the selected textured grass mesh from `res://scenes/environment/foliage/GrassPatches.tscn` (`grasspatch2_grass1_0`) in spatially grouped MultiMeshes. Rocks reuse `res://scenes/environment/rocks/rock_11.tscn`; cabin/checkpoint/sign materials reuse `res://materials/blackwood_gate_stone.tres`; dirt paths reuse `res://materials/road_jungle_mud.tres`. No new source asset was copied or changed for this expansion.
+
 | Use | Resource paths | Notes |
 |---|---|---|
 | Visual showcase | `res://scenes/environment/AssetShowcase.tscn`; main test entry `res://scenes/foundation_test.tscn` | `scripts/foundation_test.gd` creates a textured ground, neutral lighting, 1.8 m scale reference, and organized sample layout. |

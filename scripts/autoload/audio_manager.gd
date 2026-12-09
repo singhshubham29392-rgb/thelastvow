@@ -270,16 +270,16 @@ func track_positional_player(player: AudioStreamPlayer3D, group_id: String = "ga
 	)
 	return true
 
-func play_positional_sfx(key: String, world_position: Vector3, max_distance: float = 24.0, volume_offset_db: float = 0.0, group_id: String = "gameplay") -> void:
+func play_positional_sfx(key: String, world_position: Vector3, max_distance: float = 24.0, volume_offset_db: float = 0.0, group_id: String = "gameplay") -> bool:
 	var stream := _get_stream(key)
 	if stream == null:
-		return
+		return false
 	_prune_positional_players()
 	if group_id == "horror" and _group_player_count(group_id) >= 3:
-		return
+		return false
 	var scene := get_tree().current_scene
 	if scene == null:
-		return
+		return false
 	for i in range(_positional_players.size() - 1, -1, -1):
 		if not is_instance_valid(_positional_players[i]) or not _positional_players[i].playing:
 			_positional_players.remove_at(i)
@@ -308,7 +308,7 @@ func play_positional_sfx(key: String, world_position: Vector3, max_distance: flo
 		player.queue_free()
 	)
 	player.play()
-	return
+	return player.playing
 
 func set_positional_loop(owner: Node3D, key: String, playing: bool, volume_db: float = -22.0, pitch_scale: float = 1.0, max_distance: float = 24.0) -> void:
 	if not is_instance_valid(owner):

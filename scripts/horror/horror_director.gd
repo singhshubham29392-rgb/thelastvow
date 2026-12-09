@@ -13,6 +13,7 @@ const APPARITION_RIG: PackedScene = preload("res://assets/animations/Zombie Idle
 const APPARITION_ANIMATIONS: AnimationLibrary = preload("res://resources/enemies/zombie_animation_library.tres")
 
 signal event_started(event_id: String, category: String, kind: String)
+signal apparition_visible(style: String)
 
 var _world: Node3D
 var _player: Node3D
@@ -160,6 +161,21 @@ func configure_chapter(world: Node3D, player: Node3D, anchors: Array[Dictionary]
 func register_active_stalker(stalker: Node3D) -> void:
 	_active_stalker = stalker
 
+func register_additional_anchors(additional: Array[Dictionary]) -> void:
+	# Chapter extensions register only their nearby anchors after geometry is
+	# ready. Keep the same cooldown and spatial-zone system for every region.
+	var known_ids: Dictionary = {}
+	for anchor in _anchors:
+		known_ids[str(anchor.get("id", ""))] = true
+	for anchor in additional:
+		var event_id := str(anchor.get("id", ""))
+		if event_id.is_empty() or known_ids.has(event_id):
+			continue
+		var copy: Dictionary = anchor.duplicate(true)
+		_anchors.append(copy)
+		known_ids[event_id] = true
+		_create_spatial_zone(copy)
+
 func is_story_broadcast_active() -> bool:
 	return Time.get_ticks_msec() / 1000.0 < _story_broadcast_until
 
@@ -245,20 +261,25 @@ func _get_objective_position() -> Vector3:
 
 func _create_spatial_zones() -> void:
 	for anchor in _anchors:
-		var zone := HorrorZoneScene.instantiate() as Area3D
-		if zone == null:
-			continue
-		zone.name = "HorrorZone_%s" % str(anchor.get("id", "unknown"))
-		zone.set("event_id", str(anchor.get("id", "")))
-		zone.set("category", str(anchor.get("category", "woods")))
-		zone.position = anchor.get("position", Vector3.ZERO)
-		var shape := zone.get_node_or_null("CollisionShape3D") as CollisionShape3D
-		if shape != null and shape.shape is SphereShape3D:
-			shape.shape = (shape.shape as SphereShape3D).duplicate()
-			(shape.shape as SphereShape3D).radius = float(anchor.get("radius", 8.5))
-		zone.body_entered.connect(_on_zone_entered.bind(anchor))
-		_world.add_child(zone)
-		_zones.append(zone)
+		_create_spatial_zone(anchor)
+
+func _create_spatial_zone(anchor: Dictionary) -> void:
+	if not is_instance_valid(_world):
+		return
+	var zone := HorrorZoneScene.instantiate() as Area3D
+	if zone == null:
+		return
+	zone.name = "HorrorZone_%s" % str(anchor.get("id", "unknown"))
+	zone.set("event_id", str(anchor.get("id", "")))
+	zone.set("category", str(anchor.get("category", "woods")))
+	zone.position = anchor.get("position", Vector3.ZERO)
+	var shape := zone.get_node_or_null("CollisionShape3D") as CollisionShape3D
+	if shape != null and shape.shape is SphereShape3D:
+		shape.shape = (shape.shape as SphereShape3D).duplicate()
+		(shape.shape as SphereShape3D).radius = float(anchor.get("radius", 8.5))
+	zone.body_entered.connect(_on_zone_entered.bind(anchor))
+	_world.add_child(zone)
+	_zones.append(zone)
 
 func _on_zone_entered(body: Node3D, anchor: Dictionary) -> void:
 	if body != _player or Time.get_ticks_msec() / 1000.0 < _player_ready_at:
@@ -597,7 +618,10 @@ func _spawn_apparition(anchor_position: Vector3, style: String = "still") -> boo
 	for side_offset in [0.0, -2.2, 2.2, -4.0, 4.0]:
 		var candidate := _player.global_position + direction * preferred_distance + right * float(side_offset)
 		candidate.x = clampf(candidate.x, -116.0, 116.0)
-		candidate.z = clampf(candidate.z, -116.0, 116.0)
+		var minimum_z := -116.0
+		if _world.has_method("horror_minimum_z"):
+			minimum_z = float(_world.call("horror_minimum_z"))
+		candidate.z = clampf(candidate.z, minimum_z, 116.0)
 		candidate.y = float(_terrain_y.call(candidate.x, candidate.z))
 		if not _is_facing(candidate + Vector3.UP * 1.0) or not _has_line_of_sight(candidate + Vector3.UP * 1.0):
 			continue
@@ -663,6 +687,7 @@ func _spawn_apparition(anchor_position: Vector3, style: String = "still") -> boo
 		if is_instance_valid(active_figure): active_figure.visible = false
 		if is_instance_valid(active_anim): active_anim.pause()
 	)
+	apparition_visible.emit(style)
 	return true
 
 func _create_figure_model(parent: Node3D) -> Node:
