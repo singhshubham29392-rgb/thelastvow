@@ -18,6 +18,28 @@ func _run() -> void:
 	var chapter := packed.instantiate()
 	get_tree().root.add_child(chapter)
 	await get_tree().create_timer(4.0).timeout
+	assert(HorrorDirector._anchors.size() >= 25, "the forest horror director covers the full level with at least 25 terrain-derived encounter anchors")
+	assert(HorrorDirector._zones.size() == HorrorDirector._anchors.size(), "each horror region uses a lightweight spatial Area3D trigger")
+	assert(HorrorDirector._monster_scene != null, "the compatible imported monster FBX is available for rare scripted appearances")
+	var monster_report := {"triangles": 0, "mesh_nodes": 0, "skeletons": 0, "animations": []}
+	if HorrorDirector._monster_scene != null:
+		var monster_instance := HorrorDirector._monster_scene.instantiate()
+		_inspect_horror_model(monster_instance, monster_report)
+		assert(int(monster_report.triangles) > 0, "the imported horror FBX contains visible mesh geometry")
+		print("HORROR_MONSTER_ASSET:%s" % JSON.stringify(monster_report))
+		monster_instance.free()
+	var event_ids: Dictionary = {}
+	for category_cues in HorrorDirector.CUE_POOLS.values():
+		for cue in category_cues:
+			assert(not event_ids.has(cue.id), "horror cue IDs are unique")
+			event_ids[cue.id] = true
+			assert(str(cue.get("audio", "")).is_empty() or AudioManager.AUDIO_REGISTRY.has(str(cue.audio)), "event audio key is registered: %s" % str(cue.get("audio", "")))
+	assert(event_ids.size() >= 20, "the runtime horror library has at least 20 distinct event types")
+	var map_report: Array[Dictionary] = []
+	for anchor in HorrorDirector._anchors:
+		var point: Vector3 = anchor.position
+		map_report.append({"id": anchor.id, "region": anchor.category, "x": snappedf(point.x, 0.01), "y": snappedf(point.y, 0.01), "z": snappedf(point.z, 0.01)})
+	print("FOREST_HORROR_ANCHOR_MAP:%s" % JSON.stringify(map_report))
 	var player := chapter.get_node("Player") as FirstPersonPlayer
 	var terrain_body := chapter.get_node_or_null("GeneratedEnvironment/TerrainCollision") as StaticBody3D
 	assert(player != null and player.is_on_floor(), "player settles onto terrain collision")
@@ -63,6 +85,7 @@ func _run() -> void:
 	assert(GameManager.has_item("medical_kit") and chapter._current_objective == "Find the castle key near the wreck.", "medical kit pickup advances the objective")
 	key.interact(player)
 	await get_tree().process_frame
+	assert(GameManager.horror_flags.has("chapter_01_castle_key_event"), "castle key starts its unique one-time horror event")
 	chapter._update_story_objective()
 	assert(GameManager.has_item("castle_key") and chapter._current_objective == "Follow the old road to Blackwood Castle.", "key pickup persists and unlock objective remains gated by proximity")
 	player.global_position = gate.global_position + Vector3(0, 0, 20)
@@ -71,6 +94,8 @@ func _run() -> void:
 	assert(chapter._current_objective == "Unlock the Blackwood entrance and cross the gate.", "entrance objective appears only after all items are collected and gate is near")
 	gate.interact(player)
 	assert(gate.is_unlocked and gate.is_open, "collected castle key unlocks and opens the main gate")
+	HorrorDirector.on_castle_gate_opened()
+	assert(GameManager.horror_flags.has("chapter_01_castle_gate_event"), "opening the castle entrance starts and persists its one-time horror encounter")
 	var previous_preset := SettingsManager.get_graphics_preset()
 	for preset in ["low", "medium", "high"]:
 		SettingsManager.apply_settings({"graphics_quality": preset})
@@ -97,6 +122,23 @@ func _count_multimesh_nodes(node: Node) -> int:
 	for child in node.get_children():
 		count += _count_multimesh_nodes(child)
 	return count
+
+func _inspect_horror_model(node: Node, report: Dictionary) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		report.mesh_nodes = int(report.mesh_nodes) + 1
+		var mesh: Mesh = (node as MeshInstance3D).mesh
+		for surface_index in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(surface_index)
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			report.triangles = int(report.triangles) + (indices.size() if not indices.is_empty() else vertices.size()) / 3
+	if node is Skeleton3D:
+		report.skeletons = int(report.skeletons) + 1
+	if node is AnimationPlayer:
+		for animation_name in (node as AnimationPlayer).get_animation_list():
+			if animation_name != "RESET": report.animations.append(str(animation_name))
+	for child in node.get_children():
+		_inspect_horror_model(child, report)
 
 func _count_named_nodes(node: Node, prefix: String) -> int:
 	var count := 1 if node.name.begins_with(prefix) else 0

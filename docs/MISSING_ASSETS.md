@@ -59,3 +59,11 @@ The original project asset tree remains intact. Unity `Library/` cache data rema
 - **Voice and subtitle verification:** all six MP3 imports load. Intro 4 has a distinct imported file and the user-provided subtitle. The recordings have not been listened to for word-level subtitle synchronization.
 - **Mobile readiness:** castle source is 461,176 triangles. Android testing and performance measurements are missing; optimize before mobile deployment.
 - **Asset licensing:** creator/license attribution for the downloaded Driveway Gate Old package remains incomplete; verify source terms before distribution.
+
+### Phase 06 forest horror asset gaps (2026-12-09)
+
+- `res://assets/monster+insects.fbx` imports as a usable 120,666-triangle skeleton model, but contains no animation clips. The source package has no verified license/credit record in the project; verify distribution rights. Scripted figure events use the dark silhouette and transform crossing, not imported animation.
+- No verified recordings were found/registered for scream, crying, whispering, breathing, branch crack, car horn or a short jumpscare stinger. The implementation reuses registered footsteps, leaves, owl, wolf howl, monster growl, thunder, heartbeat and ambience. Do not treat these stand-ins as the missing recordings.
+- No separate face-only creature asset or animation-ready low-poly horror actor is present. The incompatible Unreal `FleshMutantMonster` package is not loaded by Godot. The Unity `Necromanser+unity` resources are also not treated as native Godot scenes.
+- No alternate road/trail meshes or hand-authored dead-end path geometry were found in the existing Chapter 1 level. Its forest ground is navigable within the existing boundary collision; horror anchors cover alternate forest pockets and edge-return situations without adding forced walls.
+- The Phase 06 encounter screenshots were captured and inspected on a Windows desktop using D3D12 Forward Mobile; see `tests/phase06_screenshots/`. These are not Android screenshots. No authorized Android device was connected, so physical install, touch behavior and Android FPS remain untested. The new debug APK is `builds/android/TheLastVow_Phase06_HorrorTest.apk`.

@@ -29,6 +29,8 @@ var _ambience_layers: Dictionary = {}
 var _looping_sfx: Dictionary = {}
 var _music_player: AudioStreamPlayer
 var _paused_by_game := false
+var _positional_players: Array[AudioStreamPlayer3D] = []
+const MAX_POSITIONAL_SFX := 6
 
 func _ready() -> void:
 	# Keep the project's authored buses available even on headless/audio-device fallback setups.
@@ -98,6 +100,12 @@ func stop_ambience(fade_seconds: float = 1.0) -> void:
 	tween.tween_property(_ambience_player, "volume_db", -40.0, maxf(fade_seconds, 0.0))
 	tween.tween_callback(_ambience_player.stop)
 
+func set_ambience_volume(volume_db: float, fade_seconds: float = 0.5) -> void:
+	if not is_instance_valid(_ambience_player) or not _ambience_player.playing:
+		return
+	var tween := create_tween()
+	tween.tween_property(_ambience_player, "volume_db", clampf(volume_db, -50.0, 0.0), maxf(fade_seconds, 0.0))
+
 func play_ambience_layer(key: String, bus: String = "Ambience", volume_db: float = -14.0, fade_seconds: float = 1.0) -> void:
 	var stream := _get_stream(key)
 	if stream == null:
@@ -131,7 +139,7 @@ func set_ambience_layer_paused(key: String, paused: bool) -> void:
 	if _ambience_layers.has(key):
 		(_ambience_layers[key] as AudioStreamPlayer).stream_paused = paused
 
-func set_looping_sfx(key: String, playing: bool, volume_db: float = -10.0) -> void:
+func set_looping_sfx(key: String, playing: bool, volume_db: float = -10.0, pitch_scale: float = 1.0) -> void:
 	var player := _looping_sfx.get(key) as AudioStreamPlayer
 	if not playing:
 		if player != null:
@@ -139,6 +147,7 @@ func set_looping_sfx(key: String, playing: bool, volume_db: float = -10.0) -> vo
 		return
 	if player != null and player.playing:
 		player.volume_db = volume_db
+		player.pitch_scale = pitch_scale
 		return
 	var stream := _get_stream(key)
 	if stream == null:
@@ -156,6 +165,7 @@ func set_looping_sfx(key: String, playing: bool, volume_db: float = -10.0) -> vo
 	else:
 		player.stream = stream
 	player.volume_db = volume_db
+	player.pitch_scale = pitch_scale
 	player.play()
 
 func stop_ambience_layer(key: String, fade_seconds: float = 1.0) -> void:
@@ -178,20 +188,34 @@ func play_sfx(key: String, bus: String = "SFX") -> void:
 	player.finished.connect(player.queue_free)
 	player.play()
 
-func play_positional_sfx(key: String, world_position: Vector3, max_distance: float = 24.0) -> void:
+func play_positional_sfx(key: String, world_position: Vector3, max_distance: float = 24.0, volume_offset_db: float = 0.0) -> void:
 	var stream := _get_stream(key)
 	if stream == null:
 		return
 	var scene := get_tree().current_scene
 	if scene == null:
 		return
+	for i in range(_positional_players.size() - 1, -1, -1):
+		if not is_instance_valid(_positional_players[i]) or not _positional_players[i].playing:
+			_positional_players.remove_at(i)
+	if _positional_players.size() >= MAX_POSITIONAL_SFX:
+		var oldest: AudioStreamPlayer3D = _positional_players.pop_front()
+		if is_instance_valid(oldest):
+			oldest.stop()
+			oldest.queue_free()
 	var player := AudioStreamPlayer3D.new()
 	player.stream = stream
 	player.bus = "SFX"
 	player.max_distance = max_distance
+	player.unit_size = 2.5
+	player.volume_db = clampf(volume_offset_db, -30.0, 0.0)
 	scene.add_child(player)
 	player.global_position = world_position
-	player.finished.connect(player.queue_free)
+	_positional_players.append(player)
+	player.finished.connect(func():
+		_positional_players.erase(player)
+		player.queue_free()
+	)
 	player.play()
 
 func _get_stream(key: String) -> AudioStream:

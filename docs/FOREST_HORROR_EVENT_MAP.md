@@ -1,0 +1,118 @@
+# Chapter 1 Forest Horror Event Map
+
+Last updated: 2026-12-09
+
+## Coordinate source and coverage
+
+The live Chapter 1 level spans **250 m × 250 m** in X/Z: `[-125, 125]` on each axis. Its modeled road runs from the crash area near Z=+96 to the castle gate at Z=-111. Horror coordinates are generated from the actual `_road_center_x()` and `_terrain_height()` functions in `scripts/chapters/chapter_01/chapter_01_level.gd`; this table was emitted by the Chapter 1 runtime validation, rounded to 1 cm. Terrain Y is the trigger center, usually the terrain sample plus 0.8 m. Crash, key, gate and entrance trigger centers use their existing prop positions.
+
+The main road curve is `54*sin((112-z)*0.046) + 8.5*sin((112-z)*0.118)`, with the existing smooth attenuation below Z=-70. All triggers stay inside the existing world walls. The table includes **34 potential anchors**, each backed by a lightweight `Area3D` sphere. The director does no per-anchor frame polling: areas notify it only when Khushi enters a trigger, and one route monitor samples movement every 0.65 seconds.
+
+| ID | Region | X | Y | Z |
+|---|---|---:|---:|---:|
+| `accident_wreck` | Accident | 50.83 | 1.22 | 97.00 |
+| `castle_key_discovery` | Key region | 46.83 | 1.07 | 99.00 |
+| `castle_approach` | Castle approach | 0.00 | 0.68 | -103.00 |
+| `castle_entrance` | Castle entrance | 0.00 | 0.68 | -113.00 |
+| `road_00` | Main road | 51.32 | 0.33 | 82.00 |
+| `road_01` | Whispering woods | 39.41 | 1.79 | 68.00 |
+| `road_02` | Shadow region | 30.75 | 1.69 | 54.00 |
+| `road_03` | Main road | -3.95 | -0.53 | 40.00 |
+| `road_04` | Whispering woods | -43.30 | -1.06 | 26.00 |
+| `road_05` | Shadow region | -61.15 | 0.45 | 12.00 |
+| `road_06` | Main road | -38.37 | -0.55 | -2.00 |
+| `road_07` | Whispering woods | -17.56 | -0.16 | -16.00 |
+| `road_08` | Shadow region | 7.53 | 1.34 | -30.00 |
+| `road_09` | Main road | 36.82 | 1.30 | -44.00 |
+| `road_10` | Whispering woods | 63.52 | 1.56 | -58.00 |
+| `road_11` | Shadow region | 44.68 | 1.16 | -72.00 |
+| `road_12` | Main road | 7.22 | -1.14 | -86.00 |
+| `road_13` | Whispering woods | -4.85 | 0.59 | -100.00 |
+| `side_path_00` | Wrong turn | 30.06 | 2.16 | 72.00 |
+| `side_path_01` | Dead-end pocket | 32.22 | 2.22 | 48.00 |
+| `side_path_02` | Wrong turn | -62.97 | 1.06 | 24.00 |
+| `side_path_03` | Dead-end pocket | -30.22 | 0.23 | 0.00 |
+| `side_path_04` | Wrong turn | -17.80 | -0.11 | -24.00 |
+| `side_path_05` | Dead-end pocket | 61.30 | 2.56 | -48.00 |
+| `side_path_06` | Wrong turn | 32.78 | 0.86 | -72.00 |
+| `side_path_07` | Dead-end pocket | 9.73 | 0.43 | -96.00 |
+| `deep_forest_00` | Dead-end / south-west edge | -108.00 | 1.52 | 88.00 |
+| `deep_forest_01` | Deep forest | 108.00 | -0.74 | 62.00 |
+| `deep_forest_02` | Hidden location | -108.00 | 1.68 | 25.00 |
+| `deep_forest_03` | Dead-end / east edge | 108.00 | -0.12 | -8.00 |
+| `deep_forest_04` | Deep forest | -108.00 | 2.59 | -38.00 |
+| `deep_forest_05` | Hidden location | 108.00 | 0.94 | -68.00 |
+| `deep_forest_06` | Dead-end / west edge | -108.00 | 0.77 | -98.00 |
+| `deep_forest_07` | Deep forest | 108.00 | 1.35 | -108.00 |
+
+The existing level does not have separately modeled alternate road splines or hand-built dead-end trail meshes. `side_path_*` locations are trigger regions inside the existing navigable forest, not new trail geometry. The map boundary and the existing road are used to detect deep exploration and recoverable returns; the player is never teleported or trapped by a horror event.
+
+## Route monitoring rules
+
+- The route is toward decreasing Z. Progress toward the live next objective (wreck, key, or castle gate) is also sampled from Chapter 1's existing objective state.
+- `offroad` requires lateral distance greater than 8.5 m from the actual road curve for 5 seconds. Small movements onto the shoulder do not qualify.
+- `moving_away` requires objective distance to increase by at least 0.45 m across samples for 5 seconds.
+- `backtracking` requires movement opposite the expected road direction for 4 seconds.
+- A dead-end return is detected after reaching within 22 m of the existing world boundary, then moving back beyond 28 m and at least 6 m from the closest edge sample.
+- Region re-entry can select a backtracking cue. Anchor, region and cue cooldowns prevent rapid repetition.
+- Wrong turns remain traversable. There are no horror-only collision barriers.
+
+## Event library and pacing
+
+`scripts/horror/horror_director.gd` currently defines **42 distinct cue IDs** in its weighted pools: accident cues, road and forest sounds, visible figures, wrong-turn/side-region events, dead-end returns, backtracking, castle approach, lightning reveal, flashlight disturbance and short ambience reduction. The cues use registered `AudioManager` keys and the imported creature model only for short, dark 3D appearances.
+
+- Zone-entry opportunities are probabilistic; a region does not always play an event.
+- Random roaming selects only nearby anchors within 38 m. Subtle events use approximately 24–56 seconds of global recovery; strong visual events also have a 90–180 second cooldown. Anchor cooldowns are 95 seconds by default and regions recover over 24–54 seconds.
+- One figure may be visible at a time. Positional SFX are capped at six active players. The imported creature is preloaded while the startup cover is still displayed, then reused as a single pooled actor.
+- Visual events require a camera view and line of sight. Candidate points are checked against a capsule-sized collision query before showing the model. No player camera rotation or damage is applied.
+- The main road uses footfalls, leaves, owl/howl/growl cues, occasional crossings and silence. Deep/wrong-turn regions weight stronger cues. Empty intervals remain possible.
+- The key event has the persistent flag `chapter_01_castle_key_event`. It fades the forest bed, raises the heartbeat, may dip an already-on flashlight, then gives a distant growl and a possible silhouette. It never turns on a flashlight the player turned off.
+- Gate opening has the persistent flag `chapter_01_castle_gate_event`. It adds approaching footfalls and may show an unidentified figure after the existing gate animation; it does not delay the gate or Chapter 2 transition.
+
+## Existing visual and audio resources
+
+- Figure source: `res://assets/monster+insects.fbx`. Godot import validation found 55 mesh nodes, one `Skeleton3D`, 120,666 triangles and **no imported animation clips**. The event code therefore animates the brief road crossing with a transform and otherwise uses a short still silhouette; it does not claim imported character animation.
+- Figure appearance: instance-only near-black, unshaded material overrides, shadows disabled, 2.55 m normalized height, brief visibility, and no collision body. No source asset is changed. The face and original textures are not shown clearly; the figure is not identified as Hariom.
+- Spatial audio uses existing `AudioManager` streams: `forest_footsteps`, `leaves`, `owl`, `wolf_howl`, `monster_growl`, `thunderstorm`, `heartbeat`, and the ambience/wind/rain layers. Player audio levels remain governed by existing buses.
+- The short-silence cue reduces night ambience and wind while leaving a quiet rain bed, then restores the original Chapter 1 layer levels over about two seconds.
+- Lightning is a single short, shadowless OmniLight reveal, disabled by Reduced Flashes. No volumetric fog or particle burst is added.
+
+## Developer validation
+
+In the Godot editor, enable **Settings → Developer: forest horror debug**. The in-game overlay shows anchor count, nearest anchor, fear, off-road/backtrack state, last cue and cooldowns; translucent spheres show anchor radii. F7 hides/shows the debug display and F8 requests a nearby cue. `HorrorDirector.set_debug_seed(seed)` fixes random selection; `debug_trigger_event(cue_id)` requests a named cue, and `debug_test_wrong_turn()` requests the wrong-turn pool. These controls require the editor feature flag and the debug preference, so they are inert in release builds.
+
+Automated Chapter 1 validation verifies the 34 Area3D zones, unique cue IDs, registered audio keys, imported FBX geometry, actual anchor coordinates, key pickup story flag, gate integration, road collision and existing progression. This test and the gate/player/mobile/intro regression scenes passed headlessly; those assertions do not validate Android performance.
+
+## Graphical captures and desktop measurements
+
+The D3D12 Forward Mobile renderer was exercised at 1152 x 648 on an NVIDIA RTX 3050. Actual captured frames are in `tests/phase06_screenshots/`:
+
+1. `01_accident_area.png`
+2. `02_flashlight_on_road.png`
+3. `03_main_road.png`
+4. `04_main_road_figure.png`
+5. `05_wrong_turn_silhouette.png`
+6. `06_deep_forest_watcher.png`
+7. `07_dead_end_encounter.png`
+8. `08_backtracking_shadow.png`
+9. `09_flashlight_disturbance.png`
+10. `10_lightning_reveal.png`
+11. `11_castle_key_event.png`
+12. `12_castle_gate_event.png`
+13. `13_touch_hud_desktop_preview.png`
+
+The incorrect-route capture shows the imported model figure, but its dark material and dense grass make it hard to read in a still. Event placement and animation require further art review; the model has no imported clips. The HUD frame is a Windows preview, not a phone capture.
+
+`tests/chapter_01_perf_sample.tscn` reported 723,322 average primitives, 226 draw calls and 57.3 FPS on the road view, and 733,464 primitives, 115 draw calls and 60.0 FPS at the gate. Low/Medium/High samples each reported about 733k primitives and 114–115 draw calls at 60 FPS. Low set 0.78 render scale, 70 rain particles and 36 m shadow distance. The scene contained 2,536 tree instances, 96,695 detail instances, 228 `MeshInstance3D`s and 163 `MultiMeshInstance3D`s; texture memory was 245 MB and video memory 2,885 MB. The same probe printed a 60.51 ms high-preset process monitor; this does not support a stable-CPU-frame claim even though the FPS counter remained at 60. No comparable pre-change sample was available, and these desktop numbers do not predict Android performance.
+
+## Android artifact and test result
+
+`builds/android/TheLastVow_Phase06_HorrorTest.apk` was exported (397,758,535 bytes). APK v2/v3 signature verification passed. Package is `com.shubham.thelastvow.mobiletest`, label `THE LAST VOW`, minimum API 24 and target API 36. `adb devices` listed no connected device, so APK installation, touch play, both phone orientations and Android FPS remain unverified. Some Godot tests emit process-exit ObjectDB/resource-use notices after exiting with code 0; no script/parse assertion failures occurred. This host also blocks Godot's external `user://logs` and editor-settings writes and cannot read the Windows certificate store.
+
+## Known limitations
+
+- No authored alternate trail meshes exist; the wrong-turn system responds to the navigable off-road forest and boundaries.
+- The creature FBX contains no animation clips, and there is no separate face-only asset. The figure can fail its safety checks in dense collision geometry; its audio cue still plays.
+- No verified scream, crying, whisper, breathing, branch-crack, car-horn or jumpscare-stinger recording exists. Existing leaves/footsteps/growls are used as suitable cues. No replacement voice/audio has been fabricated.
+- The `.fbx` package's license/credit file was not found in the asset audit; verify its licensing before release.
+- Graphical key/gate frames were captured, but the mobile/Android rendering and actual phone frame rate still require device testing.

@@ -379,6 +379,25 @@ func _show_settings() -> void:
 		toggle.button_pressed = bool(SettingsManager.get_all_settings().get(setting, false))
 		toggle.toggled.connect(func(value): SettingsManager.set_preference(setting, value))
 		settings_rows.add_child(toggle)
+	settings_rows.add_child(_label("HORROR ACCESSIBILITY", 14, Color(0.84, 0.75, 0.58)))
+	var horror_level := OptionButton.new()
+	for choice in ["Low", "Standard", "High"]: horror_level.add_item(choice)
+	var horror_names := ["low", "standard", "high"]
+	horror_level.selected = maxi(0, horror_names.find(str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))))
+	horror_level.item_selected.connect(func(index): SettingsManager.set_preference("horror_intensity", horror_names[index]))
+	settings_rows.add_child(horror_level)
+	_add_setting_slider(settings_rows, "Jumpscare audio level", "jumpscare_volume", 0.0, 1.0, 0.05)
+	var reduce_flash := CheckButton.new()
+	reduce_flash.text = "Reduced flashes"
+	reduce_flash.button_pressed = bool(SettingsManager.get_all_settings().get("reduced_flashing", false))
+	reduce_flash.toggled.connect(func(value: bool): SettingsManager.set_preference("reduced_flashing", value))
+	settings_rows.add_child(reduce_flash)
+	if OS.has_feature("editor"):
+		var horror_debug := CheckButton.new()
+		horror_debug.text = "Developer: forest horror debug"
+		horror_debug.button_pressed = bool(SettingsManager.get_all_settings().get("horror_debug_mode", false))
+		horror_debug.toggled.connect(func(value: bool): SettingsManager.set_preference("horror_debug_mode", value))
+		settings_rows.add_child(horror_debug)
 	_panel.add_child(_button("BACK", _show_main))
 	_panel.add_child(_button("RESET TO DEFAULTS", _reset_settings))
 
@@ -404,7 +423,7 @@ func _add_setting_option(parent: Control, label_text: String, key: String, optio
 	parent.add_child(row)
 
 func _reset_settings() -> void:
-	SettingsManager.apply_settings({"master":1.0,"music":1.0,"ambience":1.0,"sfx":1.0,"voice":1.0,"ui":1.0,"fullscreen":false,"graphics_quality":"medium","fps_limit":60,"render_scale":1.0,"mouse_sensitivity":0.0022,"touch_sensitivity":1.0,"touch_joystick_size":1.0,"touch_button_size":1.0,"touch_control_opacity":0.64,"touch_deadzone":0.14,"touch_layout_positions":{},"touch_layout_edit_mode":false,"sprint_toggle":false,"crouch_mode":"toggle","mobile_control_preview":false,"invert_camera":false,"subtitles":true,"subtitle_size":25,"reduced_camera_shake":false})
+	SettingsManager.apply_settings({"master":1.0,"music":1.0,"ambience":1.0,"sfx":1.0,"voice":1.0,"ui":1.0,"fullscreen":false,"graphics_quality":"medium","fps_limit":60,"render_scale":1.0,"mouse_sensitivity":0.0022,"touch_sensitivity":1.0,"touch_joystick_size":1.0,"touch_button_size":1.0,"touch_control_opacity":0.64,"touch_deadzone":0.14,"touch_layout_positions":{},"touch_layout_edit_mode":false,"sprint_toggle":false,"crouch_mode":"toggle","mobile_control_preview":false,"invert_camera":false,"subtitles":true,"subtitle_size":25,"reduced_camera_shake":false,"horror_intensity":"standard","jumpscare_volume":0.75,"reduced_flashing":false,"horror_debug_mode":false})
 	SettingsManager.save_settings()
 	_show_settings()
 

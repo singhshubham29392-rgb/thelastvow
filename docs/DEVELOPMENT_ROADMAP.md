@@ -50,3 +50,16 @@ Latest captured frames are in `tests/startup_*.png` and `tests/intro_*.png`. The
 - [ ] Measure Android frame rate and tune from real device results; the 30 FPS goal remains unverified.
 
 APK: `builds/android/TheLastVow_MobileTest.apk` (debug-signed sideload build, approximately 377 MiB). Android uses the 55,275-triangle castle LOD; the 461k-triangle source remains for desktop.
+
+## Phase 06 - Forest horror (2026-12-09)
+
+- [x] Build HorrorDirector with 34 terrain/road-derived spatial anchors and 42 distinct weighted cue IDs across road, optional forest, dead-end, backtracking, key and castle regions.
+- [x] Add route exploration state, cooldowns, one-shot saved story cues, fear/heartbeat, ambience silence, positional existing audio, flashlight disturbances, lightweight lightning reveals and mobile-aware horror settings.
+- [x] Integrate without changing existing pickup objective order, gate lock/animation, Chapter 2 transition, player controls or HouseGate responsibilities.
+- [x] Run Chapter 1, Blackwood gate, HouseGate, PlayerTest, mobile multitouch and intro_4 regressions; capture/inspect 13 Windows Forward Mobile frames.
+- [x] Export and signature-verify a separate debug APK: `builds/android/TheLastVow_Phase06_HorrorTest.apk`.
+- [ ] Review/adjust monster silhouette scale and placement in gameplay; it is visible in the wrong-turn desktop capture but can be hidden by dense foliage, and the supplied model has no clips.
+- [ ] Listen for/source licensed scream, crying, whisper, breathing, branch crack, car horn and stinger sounds; verify the monster source license.
+- [ ] Install on a physical Android phone, exercise mobile horror events in both landscape rotations, and profile frame pacing before setting Android quality defaults.
+
+Desktop sample results and their limits are recorded in `FOREST_HORROR_EVENT_MAP.md`. Windows FPS samples do not verify the Android 30 FPS target.

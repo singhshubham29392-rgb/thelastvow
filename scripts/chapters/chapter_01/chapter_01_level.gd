@@ -50,7 +50,6 @@ var _rng := RandomNumberGenerator.new()
 var _car_position := Vector3.ZERO
 var _key_position := Vector3.ZERO
 var _gate_position := Vector3.ZERO
-var _ambient_event_timer: Timer
 var _current_objective := ""
 var _detail_multimeshes: Array[MultiMesh] = []
 var _forest_grass_geometry: Array[GeometryInstance3D] = []
@@ -97,7 +96,7 @@ func _ready() -> void:
 	await _build_forest()
 	_add_mud_patches()
 	_build_rain()
-	_setup_ambience()
+	_setup_horror_director()
 	_update_story_objective()
 	if not SettingsManager.graphics_preset_changed.is_connected(_apply_graphics_preset):
 		SettingsManager.graphics_preset_changed.connect(_apply_graphics_preset)
@@ -531,9 +530,11 @@ func _place_story_props() -> void:
 	_gate_position = Vector3(_road_center_x(gate_z), _terrain_height(_road_center_x(gate_z), gate_z), gate_z)
 	gate_anchor.position = _gate_position
 	gate_anchor.rotation.y = 0.0
-	var gate := CASTLE_GATE.instantiate()
+	var gate := CASTLE_GATE.instantiate() as CastleEntranceGate
 	gate.name = "BlackwoodCastleEntrance"
 	gate_anchor.add_child(gate)
+	gate.unlocked.connect(HorrorDirector.on_castle_gate_unlocked)
+	gate.gate_opened.connect(HorrorDirector.on_castle_gate_opened)
 	_build_gate_side_barriers()
 	var castle_path := "res://assets/mobile/Hohenzollern_Castle_mobile_lod.glb" if OS.has_feature("mobile") else "res://assets/Hohenzollern_Castle_(blend)/Hohenzollern_Castle.blend"
 	var castle_scene := load(castle_path) as PackedScene
@@ -1879,28 +1880,60 @@ func _bounds_after_transform(bounds: AABB, transform: Transform3D) -> AABB:
 			result = result.expand(point)
 	return result
 
-func _setup_ambience() -> void:
-	_ambient_event_timer = Timer.new()
-	_ambient_event_timer.name = "DistantForestEvents"
-	_ambient_event_timer.one_shot = true
-	_ambient_event_timer.timeout.connect(_play_ambient_event)
-	add_child(_ambient_event_timer)
-	_schedule_ambient_event()
+func _setup_horror_director() -> void:
+	var coverage: Array[Dictionary] = []
+	_add_horror_anchor(coverage, "accident_wreck", "accident", _car_position + Vector3(0.0, 1.0, 1.0), 10.0, 0.9)
+	_add_horror_anchor(coverage, "castle_key_discovery", "key_region", _key_position + Vector3(0.0, 0.5, 0.0), 8.0, 0.75)
+	_add_horror_anchor(coverage, "castle_approach", "castle_approach", _gate_position + Vector3(0.0, 1.0, 8.0), 12.0, 0.9)
+	_add_horror_anchor(coverage, "castle_entrance", "castle_entrance", _gate_position + Vector3(0.0, 1.0, -2.0), 9.0, 0.65)
+	# Main road coverage follows the same winding function used by road meshes and collision.
+	for index in range(14):
+		var z := 82.0 - float(index) * 14.0
+		var category := "whisper_woods" if index % 3 == 1 else ("shadow" if index % 3 == 2 else "main_road")
+		var x := _road_center_x(z) + (1.6 if index % 2 == 0 else -1.6)
+		_add_horror_anchor(coverage, "road_%02d" % index, category, Vector3(x, _terrain_height(x, z) + 0.8, z), 8.0, 0.45)
+	# Side-path and wrong-turn opportunities alternate sides rather than hugging one shoulder.
+	for index in range(8):
+		var z := 72.0 - float(index) * 24.0
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var x := _road_center_x(z) + side * 13.5
+		var category := "wrong_turn" if index % 2 == 0 else "dead_end"
+		_add_horror_anchor(coverage, "side_path_%02d" % index, category, Vector3(x, _terrain_height(x, z) + 0.8, z), 9.0, 0.65)
+	# Deep-forest pockets use in-bounds coordinates, the real road curve and sampled terrain.
+	var deep_points := [Vector2(-108.0, 88.0), Vector2(108.0, 62.0), Vector2(-108.0, 25.0), Vector2(108.0, -8.0), Vector2(-108.0, -38.0), Vector2(108.0, -68.0), Vector2(-108.0, -98.0), Vector2(108.0, -108.0)]
+	var deep_index := 0
+	for point in deep_points:
+		var z: float = point.y
+		var x: float = point.x
+		# Keep the anchor in the deep tree line even where the road bends toward a map edge.
+		if absf(x - _road_center_x(z)) < 22.0:
+			x = clampf(_road_center_x(z) + (26.0 if x >= 0.0 else -26.0), -WORLD_HALF + 8.0, WORLD_HALF - 8.0)
+		var category := "dead_end" if deep_index % 3 == 0 else ("hidden" if deep_index % 3 == 2 else "deep_forest")
+		_add_horror_anchor(coverage, "deep_forest_%02d" % deep_index, category, Vector3(x, _terrain_height(x, z) + 0.8, z), 10.0, 0.7)
+		deep_index += 1
+	HorrorDirector.configure_chapter(self, player, coverage, Callable(self, "_road_center_x"), Callable(self, "_terrain_height"), Callable(self, "_horror_objective_position"))
+	print("Chapter 1 horror coverage registered: %d anchors across the 250 m forest; road/terrain sampled from live level functions." % coverage.size())
 
-func _schedule_ambient_event() -> void:
-	if is_instance_valid(_ambient_event_timer):
-		_ambient_event_timer.start(_rng.randf_range(27.0, 54.0))
+func _horror_objective_position() -> Vector3:
+	if not GameManager.has_item("flashlight") or not GameManager.has_item("medical_kit"):
+		return _car_position
+	if not GameManager.has_item("castle_key"):
+		return _key_position
+	return _gate_position
 
-func _play_ambient_event() -> void:
-	var keys := ["owl", "wolf_howl", "leaves", "monster_growl", "thunderstorm"]
-	var key: String = keys[_rng.randi_range(0, keys.size() - 1)]
-	var side := -1.0 if _rng.randf() < 0.5 else 1.0
-	var distance := _rng.randf_range(14.0, 34.0)
-	var direction := player.global_transform.basis * Vector3(side * distance, 0.0, -_rng.randf_range(8.0, distance))
-	var position := player.global_position + direction
-	position.y = _terrain_height(position.x, position.z) + 1.0
-	AudioManager.play_positional_sfx(key, position, 44.0)
-	_schedule_ambient_event()
+func _add_horror_anchor(coverage: Array[Dictionary], event_id: String, category: String, position: Vector3, radius: float, priority: float) -> void:
+	coverage.append({
+		"id": event_id,
+		"category": category,
+		"position": position,
+		"radius": radius,
+		"priority": priority,
+		"cooldown": 95.0,
+	})
+
+func _exit_tree() -> void:
+	if is_instance_valid(HorrorDirector):
+		HorrorDirector.clear_chapter()
 
 func _set_objective(text: String) -> void:
 	if _current_objective == text:

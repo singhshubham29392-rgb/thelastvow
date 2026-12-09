@@ -2,7 +2,7 @@ extends Node
 ## Versioned JSON save data. Save paths stay in Godot's user data directory.
 
 const SAVE_PATH := "user://savegame.json"
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 
 func save_game() -> Error:
 	var data := {
@@ -10,6 +10,7 @@ func save_game() -> Error:
 		"chapter": GameManager.current_chapter,
 		"ending": GameManager.current_ending,
 		"inventory": GameManager.inventory,
+		"horror_flags": GameManager.horror_flags.duplicate(true),
 		"unlocked_chapters": GameManager.unlocked_chapters,
 		"checkpoint": {"scene": _scene_for_chapter(GameManager.current_chapter)},
 		"player": _capture_player_state(),
@@ -28,12 +29,14 @@ func load_game() -> Dictionary:
 	if file == null:
 		return {}
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if not parsed is Dictionary or not [1, SAVE_VERSION].has(int(parsed.get("version", 0))):
+	if not parsed is Dictionary or not [1, 2, SAVE_VERSION].has(int(parsed.get("version", 0))):
 		push_warning("SaveManager: save is invalid or from an unsupported version")
 		return {}
 	GameManager.set_chapter(str(parsed.get("chapter", "chapter_01")))
 	GameManager.current_ending = str(parsed.get("ending", ""))
 	GameManager.inventory = parsed.get("inventory", {})
+	var stored_horror_flags: Variant = parsed.get("horror_flags", {})
+	GameManager.horror_flags = stored_horror_flags.duplicate(true) if stored_horror_flags is Dictionary else {}
 	GameManager.unlocked_chapters.clear()
 	for chapter in parsed.get("unlocked_chapters", ["chapter_01"]):
 		GameManager.unlocked_chapters.append(str(chapter))
@@ -71,7 +74,7 @@ func has_valid_save() -> bool:
 	if file == null:
 		return false
 	var parsed: Variant = JSON.parse_string(file.get_as_text())
-	if not parsed is Dictionary or not [1, SAVE_VERSION].has(int(parsed.get("version", 0))):
+	if not parsed is Dictionary or not [1, 2, SAVE_VERSION].has(int(parsed.get("version", 0))):
 		return false
 	var chapter := str(parsed.get("chapter", "chapter_01"))
 	return ResourceLoader.exists(_scene_for_chapter(chapter)) and parsed.get("inventory", {}) is Dictionary

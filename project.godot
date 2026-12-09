@@ -26,6 +26,7 @@ SceneManager="*res://scripts/autoload/scene_manager.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
 SaveManager="*res://scripts/autoload/save_manager.gd"
 SettingsManager="*res://scripts/autoload/settings_manager.gd"
+HorrorDirector="*res://scripts/horror/horror_director.gd"
 
 [display]
 

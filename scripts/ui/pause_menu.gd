@@ -72,6 +72,10 @@ func _build_menu() -> void:
 	settings.text = "TOUCH CONTROL SETTINGS"
 	settings.pressed.connect(_show_touch_settings)
 	stack.add_child(settings)
+	var horror_settings := Button.new()
+	horror_settings.text = "HORROR ACCESSIBILITY"
+	horror_settings.pressed.connect(_show_horror_settings)
+	stack.add_child(horror_settings)
 	var quality := Button.new()
 	quality.text = "QUALITY: %s" % str(SettingsManager.get_graphics_preset()).to_upper()
 	quality.pressed.connect(func() -> void:
@@ -126,6 +130,41 @@ func _show_touch_settings() -> void:
 	reset.text = "RESTORE TOUCH DEFAULTS"
 	reset.pressed.connect(_reset_touch_settings)
 	_stack.add_child(reset)
+	var back := Button.new()
+	back.text = "BACK TO PAUSE MENU"
+	back.pressed.connect(_build_menu)
+	_stack.add_child(back)
+
+func _show_horror_settings() -> void:
+	_settings_open = true
+	_clear_stack()
+	var heading := Label.new()
+	heading.text = "HORROR ACCESSIBILITY"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 20)
+	_stack.add_child(heading)
+	var level := OptionButton.new()
+	for option in ["Low", "Standard", "High"]: level.add_item(option)
+	var names := ["low", "standard", "high"]
+	level.selected = maxi(0, names.find(str(SettingsManager.get_all_settings().get("horror_intensity", "standard"))))
+	level.item_selected.connect(func(index: int): SettingsManager.set_preference("horror_intensity", names[index]))
+	_stack.add_child(level)
+	var volume_row := HBoxContainer.new()
+	var volume_label := Label.new()
+	volume_label.text = "Jumpscare audio"
+	volume_row.add_child(volume_label)
+	var volume := HSlider.new()
+	volume.min_value = 0.0; volume.max_value = 1.0; volume.step = 0.05
+	volume.value = float(SettingsManager.get_all_settings().get("jumpscare_volume", 0.75))
+	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume.value_changed.connect(func(value: float): SettingsManager.set_preference("jumpscare_volume", value))
+	volume_row.add_child(volume)
+	_stack.add_child(volume_row)
+	var reduce_flash := CheckButton.new()
+	reduce_flash.text = "Reduced flashes"
+	reduce_flash.button_pressed = bool(SettingsManager.get_all_settings().get("reduced_flashing", false))
+	reduce_flash.toggled.connect(func(value: bool): SettingsManager.set_preference("reduced_flashing", value))
+	_stack.add_child(reduce_flash)
 	var back := Button.new()
 	back.text = "BACK TO PAUSE MENU"
 	back.pressed.connect(_build_menu)

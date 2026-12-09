@@ -33,6 +33,10 @@ var _settings := {
 	"subtitles": true,
 	"subtitle_size": 25,
 	"reduced_camera_shake": false,
+	"horror_intensity": "standard",
+	"jumpscare_volume": 0.75,
+	"reduced_flashing": false,
+	"horror_debug_mode": false,
 }
 
 func _ready() -> void:
@@ -105,7 +109,7 @@ func set_low_quality(enabled: bool) -> void:
 	set_graphics_preset(&"low" if enabled else &"high")
 
 func apply_settings(values: Dictionary) -> void:
-	for key in ["fps_limit", "render_scale", "mouse_sensitivity", "touch_sensitivity", "touch_joystick_size", "touch_button_size", "touch_control_opacity", "touch_deadzone", "touch_layout_positions", "touch_layout_edit_mode", "invert_camera", "sprint_toggle", "crouch_mode", "mobile_control_preview", "subtitles", "subtitle_size", "reduced_camera_shake"]:
+	for key in ["fps_limit", "render_scale", "mouse_sensitivity", "touch_sensitivity", "touch_joystick_size", "touch_button_size", "touch_control_opacity", "touch_deadzone", "touch_layout_positions", "touch_layout_edit_mode", "invert_camera", "sprint_toggle", "crouch_mode", "mobile_control_preview", "subtitles", "subtitle_size", "reduced_camera_shake", "horror_intensity", "jumpscare_volume", "reduced_flashing", "horror_debug_mode"]:
 		if values.has(key): _settings[key] = values[key]
 	Engine.max_fps = int(_settings["fps_limit"])
 	get_tree().root.scaling_3d_scale = clampf(float(_settings["render_scale"]), 0.5, 1.0)
