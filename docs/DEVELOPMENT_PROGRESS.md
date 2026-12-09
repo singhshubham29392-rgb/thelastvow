@@ -168,3 +168,11 @@ The supplied Phase 03.2 brief was truncated after the word “Dist” in the cra
 - Built and signature-verified the ARM64 Android debug APK at `builds/android/TheLastVow_MobileTest.apk` (394,357,343 bytes; package `com.shubham.thelastvow.mobiletest`, minimum Android API 24). It is installable as a standalone test build, not a Play Store release. `adb devices` found no connected phone, so no physical-device launch or Android performance claim is made.
 - `tests/mobile_controls_runtime_test.tscn` passes desktop/headless assertions for analog movement, independent multitouch look/release, action controls, layout editing, sprint, crouch, flashlight, medical kit, inventory, pause, focus loss and cleanup. Prior GUI previews are under `tests/mobile_screenshots/`; they are desktop captures, not Android screenshots.
 - Remaining build-time warnings: MonkeyTeeth's documented lower/upper-case texture URI mismatch (not in the Android dependency list), Windows root-certificate-store access, and restricted host writes to Godot's external editor settings/user logs. These are separate from APK signature verification. Physical Android input, graphics and performance still need phone testing.
+
+### Android landscape and game classification correction (2026-12-09)
+
+- Root cause of the phone opening in portrait: `project.godot` had `window/handheld/orientation=1`, which is Godot's portrait setting; the exported manifest confirmed `screenOrientation=1`.
+- Changed orientation to Godot's sensor-landscape setting (`4`), so Android can keep landscape while the user rotates the phone to either landscape side.
+- The previous manifest had `android:appCategory=0` (undefined). Set the Android export preset category to Game, so Android receives the game classification.
+- The app starts at the existing splash/menu; pressing **Start** enters the existing intro timeline, including the imported narration and captions. The corrected landscape APK keeps the intro and its mobile castle LOD in the export.
+- Re-exported and verified `builds/android/TheLastVow_MobileTest.apk`: manifest `screenOrientation=0xb` (Android user-landscape, allowing both landscape rotations) and `appCategory=1` (game). The debug APK signature verifies. Physical phone behavior still needs device confirmation.
